@@ -1,0 +1,43 @@
+{
+  "product": "T5 决策与待办",
+  "version": "1.0.0",
+  "release_date": "2026-11-16",
+  "status": "engineering-delivery-with-documented-blockers",
+  "artifacts": {
+    "windows_msix": "windows/t5_plan.msix",
+    "windows_portable": "windows/t5-windows-release-portable.zip",
+    "android_apk": "android/t5-plan-android-release-test.apk",
+    "server_linux_amd64": "server/t5d-linux-amd64",
+    "server_windows_amd64": "server/t5d-windows-amd64.exe",
+    "source": "source/t5-source-1.0.0.zip",
+    "deployment": "deploy/t5-deploy-1.0.0.tar.gz",
+    "windows_exe_installer": "windows/t5-setup-1.0.0-x64.exe"
+  },
+  "checksums": "SHA256SUMS.txt",
+  "signing": {
+    "windows_msix": "test-self-signed",
+    "android_apk": "test-keystore",
+    "windows_exe_installer": "unsigned-test-build"
+  },
+  "known_blockers": [
+    "MSIX real installation: Add-AppxPackage 0x800B0109 on this machine",
+    "real AI model call: no production credentials",
+    "Android device/emulator verification: no device available",
+    "Docker Compose runtime: Docker unavailable in the build environment",
+    "60Hz scroll, screen reader, DPI 100/150/200, Windows 10: not executed"
+  ],
+  "features": [
+    "offline-first SQLite",
+    "versioned sync/conflict preservation",
+    "shared focus takeover",
+    "AI assistance/reports",
+    "in-app update announcement check",
+    "Windows EXE per-user installer"
+  ],
+  "update_announcement": {
+    "client_endpoint": "/api/v1/app-updates/latest",
+    "publish_cli": "t5d publish-release",
+    "client_check": "manual + startup/resume + every 6 hours",
+    "auto_install": false
+  }
+}

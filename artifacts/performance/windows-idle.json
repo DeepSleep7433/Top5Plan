@@ -1,0 +1,11 @@
+{
+  "duration_seconds": 300.5,
+  "logical_processors": 24,
+  "cpu_time_seconds": 0.547,
+  "avg_cpu_percent_of_machine": 0.0076,
+  "private_bytes_end": 199016448,
+  "private_mib_end": 189.8,
+  "working_set_mib_end": 174.3,
+  "private_peak_mib": 200.1,
+  "working_peak_mib": 183.2
+}

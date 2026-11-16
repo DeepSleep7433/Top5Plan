@@ -1,0 +1,7 @@
+Final installer: release/1.0.0/windows/t5-setup-1.0.0-x64.exe
+Type: Inno Setup 6.7.4 per-user EXE installer, unsigned test build
+Silent install: exit 0; t5_plan.exe + unins000.exe present
+Installed app launch: alive=true, responding=true, title=T5 决策
+Silent uninstall: exit 0; program directory removed
+App data: %APPDATA%\com.t5plan preserved after uninstall
+Auto update check from final app reached server: see windows-update-auto-check.txt (HTTP 200 /api/v1/app-updates/latest)

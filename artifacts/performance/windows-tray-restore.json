@@ -1,0 +1,33 @@
+{
+  "runs": 20,
+  "times_ms": [
+    113.8975,
+    123.352,
+    103.952,
+    110.6442,
+    105.7384,
+    106.6406,
+    118.6286,
+    113.0497,
+    116.974,
+    112.08,
+    116.2523,
+    104.5685,
+    103.8232,
+    108.7189,
+    107.1167,
+    98.1454,
+    103.2575,
+    99.1446,
+    111.7537,
+    114.5594
+  ],
+  "min_ms": 98.1454,
+  "p50_ms": 108.7189,
+  "p95_ms": 118.6286,
+  "max_ms": 123.352,
+  "criteria": "WM_CLOSE hide -> global hotkey showWindow path visible",
+  "note": "Hotkey and tray open share DesktopController.showWindow",
+  "hotkey": "ctrl+alt+k (test configuration; default ctrl+alt+t may be occupied)",
+  "build": "final Windows release"
+}

@@ -1,0 +1,5 @@
+time=2026-11-16T13:48:44.846+08:00 level=INFO msg=http method=GET path=/api/v1/app-updates/latest status=200 duration_ms=1
+time=2026-11-16T13:48:44.908+08:00 level=INFO msg=http method=GET path=/api/v1/app-updates/latest status=200 duration_ms=1
+time=2026-11-16T13:48:44.984+08:00 level=INFO msg=http method=GET path=/api/v1/app-updates/latest status=200 duration_ms=0
+time=2026-11-16T13:57:58.806+08:00 level=INFO msg=http method=GET path=/api/v1/app-updates/latest status=200 duration_ms=0
+time=2026-11-16T14:03:13.743+08:00 level=INFO msg=http method=GET path=/api/v1/app-updates/latest status=200 duration_ms=1

@@ -1,0 +1,4 @@
+Expanded release/1.0.0/windows/t5-windows-release-portable.zip to E:\tmp\t5portable
+Started E:\tmp\t5portable\t5_plan.exe
+alive=true responding=true title=T5 决策
+Conclusion: portable release starts from extracted archive; not an MSIX install.

@@ -1,0 +1,135 @@
+# 测试报告
+
+> 图例：**通过** = 有命令/原始输出；**失败** = 实测未达目标；**阻塞** = 环境缺失；**未执行** = 未安排/未具备条件。
+> 静态无 UI 的单元测试不能替代真机、真实模型或真实安装验证。
+
+## 1. 服务端与 MySQL
+
+环境：MySQL 8.4.6 portable，独立 datadir，127.0.0.1:3307。
+
+```powershell
+cd server
+$env:T5_TEST_DSN='root@tcp(127.0.0.1:3307)/?parseTime=true&loc=UTC'
+go test ./...
+```
+
+| 用例 | 结果 | 证据 |
+| --- | --- | --- |
+| 迁移、ready、同步序号初始化 | 通过 | `go-test2.log` |
+| 配对码单次消费、错误码、令牌撤销 | 通过 | `internal/integration/auth_test.go` |
+| push 幂等重试不重复创建版本 | 通过 | `sync_test.go` |
+| base_version 冲突返回服务端当前实体 | 通过 | `sync_test.go` |
+| 删除 vs 离线编辑不复活 | 通过 | `sync_test.go` |
+| change_seq 分页、无重复、generation mismatch | 通过 | `sync_test.go` |
+| bootstrap 分页 | 通过 | `sync_test.go` |
+| 客户端时钟 1999/2099 不决定覆盖顺序 | 通过 | `sync_test.go` |
+| 共享计时 start/takeover/pause/resume/end | 通过 | `focus_test.go` |
+| 旧控制设备/旧版本不能覆盖新状态 | 通过 | `focus_test.go` |
+| 同时只能有一个活动共享会话 | 通过 | `focus_test.go` |
+| 无 AI 配置返回明确 409 | 通过 | `api_test.go` |
+| AI 启动恢复：running → uncertain，不自动重试 | 通过 | `api_test.go` |
+| AES-GCM 密钥加解密/篡改检测 | 通过 | `ai/provider_test.go` |
+| OpenAI 兼容请求头/模型/max_tokens/错误分类/超时不确定 | 通过（模拟 HTTP 供应商） | `ai/provider_test.go` |
+| 服务端版本公告发布、最高版本选择、无更新/停用 | 通过 | `internal/integration/updates_test.go` |
+| 客户端更新公告解析与按钮/自动检查 | 通过 | `test/update_service_test.dart` + 设置页 Widget 测试 |
+| 日报/周报时间计算与周周期 | 通过 | `ai/scheduler_test.go` |
+
+## 2. 客户端本地
+
+```powershell
+cd client
+flutter test
+```
+
+| 用例 | 结果 |
+| --- | --- |
+| 今日重点最多 5 项，不自动填满 | 通过 |
+| 重叠专注记录保留原始时长并计算去重有效秒数 | 通过 |
+| 重复任务月末 2/28、闰年 2/29、跨年与确定性 UUID | 通过 |
+| 父子任务删除/恢复作为一组 | 通过 |
+| JSON 导入创建新 ID、不覆盖现有数据 | 通过 |
+| 离线保存生成 outbox，成功推送后清除 | 通过 |
+| 同步期间继续编辑，旧响应不覆盖新内容 | 通过 |
+| 版本冲突保留本地和服务端双方内容 | 通过 |
+| 今日、待办、问题箱、复盘、专注、设置页面 Widget 冒烟挂载 | 通过 |
+| 最终 `flutter test`（含更新检查） | **20 项通过，0 失败**（`flutter-test-update.txt` / `flutter-test-final.txt`） |
+| 最终 `flutter analyze` | **0 个编译错误**；64 条 info/warning（含弃用 API 提示与测试未用 import），见 `flutter-analyze.txt` |
+
+## 3. 真实 HTTP 客户端 ↔ 服务端
+
+真实服务运行在 127.0.0.1:8088，MySQL 8.4.6；两个独立设备令牌：
+
+```powershell
+cd client
+$env:T5_REAL_SERVER_URL='http://127.0.0.1:8088'
+$env:T5_REAL_TOKEN='...'
+$env:T5_REAL_TOKEN2='...'
+flutter test test/real_server_sync_test.dart
+```
+
+| 用例 | 结果 |
+| --- | --- |
+| 离线创建任务经真实 HTTP 上传，bootstrap 能查到 | 通过 |
+| 两台设备编辑同一任务，双方内容都保留 | 通过 |
+| 用户选择保留本地后两台设备收敛 | 通过 |
+
+## 4. AI（模拟供应商）
+
+启动本地 OpenAI Chat Completions 兼容假服务（127.0.0.1:9099），验证完整服务端链路，**不把结果称为真实模型通过**：
+
+- 配置写入后数据库密文长度 54，明文 `REAL-TEST-SECRET` 未命中。
+- 列表 API 不返回密钥。
+- 手动问题来源同步 → preview 350 字符 → 作业 queued → completed → token 用量 123/45。
+- 日报调度生成新报告版本，保存来源、周期、数据截止、模型输出。
+- 原始问题未被自动修改。
+- 结果证明：适配器、加密、作业状态机、调度、报告分离可用。
+- **真实 DeepSeek/其他模型调用：未执行（阻塞：无真实 API Key）**。
+
+## 5. 备份与恢复
+
+- 使用 MySQL 8.4.6 对开发库执行 `mysqldump --single-transaction`，gzip 后 SHA-256：`02d3d23b…a3c7`。
+- 在独立数据库 `t5_restore` 恢复成功，实体 2、变更 2，原 generation 保留。
+- 恢复库启动独立 t5d 服务，`/readyz` 通过。
+- 执行 `rotate-generation` 后，用旧 generation 请求 `/sync/changes` 返回 HTTP 409 `generation_mismatch`；bootstrap 返回新 generation 和镜像。
+- 这验证了恢复后的客户端重建流程，不等于生产 Docker/HTTPS 验证。
+
+## 6. Windows 安装与运行
+
+| 项目 | 结果 | 说明 |
+| --- | --- | --- |
+| Publish Windows Release EXE | 通过 | `flutter build windows --release` |
+| 主界面无 WebView/Chromium | 通过 | Release 依赖目录无 WebView2/Chromium/CEF；主界面为 Flutter 自绘 |
+| 启动、中文 UI、本地 SQLite | 通过 | Release 进程 Responding；10,000 tasks 启动 P95 356.2ms（窗口出现代理）；数据库在 `%APPDATA%\com.t5plan\t5_plan` |
+| X 关闭驻留托盘 | 通过 | Win32 WM_CLOSE 隐藏窗口，进程仍存活；托盘“彻底退出”走显式进程退出 |
+| 全局快捷键 | 通过（测试配置） | `Ctrl+Alt+K` 20 次隐藏→显示 P95 118.6ms；默认 `Ctrl+Alt+T` 在本机被占用时明确失败，不崩溃 |
+| MSIX 生成与测试签名 | 通过（测试证书） | `release/1.0.0/windows/t5_plan.msix`；`Get-AuthenticodeSignature` 在导入测试证书后返回 Valid，含 SHA-256 时间戳 |
+| MSIX 真实安装 | 阻塞（EXE 安装包可替代验证安装路径） | 即使测试证书已进入 CurrentUser Root/TrustedPeople，`Add-AppxPackage` 仍返回 0x800B0109；本机无管理员权限写入机器信任存储或开启 Developer Mode |
+| Portable ZIP 解压启动 | 通过 | `windows-portable-smoke.txt`：解压后 EXE alive/responding；不等同安装包 |
+| EXE 安装包真实安装/启动 | 通过 | `windows-exe-installer.txt`：Inno Setup 静默安装 exit 0，安装后启动 alive/responding |
+| EXE 安装包卸载与数据保留 | 通过 | 卸载 exit 0，程序目录删除，`%APPDATA%\com.t5plan` 保留 |
+| Windows 10 实机 | 未执行 | 只有 Windows 11 环境 |
+| 100%/150%/200% 缩放 | 未执行（代码未做固定像素假设） | 未用自动化 UI 逐档验证 |
+| 屏幕阅读器语义 | 未执行 | 使用标准 Material 语义，但无 NVDA 脚本验证 |
+
+## 7. Android
+
+| 项目 | 结果 | 说明 |
+| --- | --- | --- |
+| 签名 Release APK 构建 | 通过（测试签名） | `release/1.0.0/android/t5-plan-android-release-test.apk`，72.4MB |
+| APK v2 签名校验 | 通过 | `apksigner verify` 输出，证书 `CN=T5 Test Build` |
+| minSdk / targetSdk | 通过 | minSdk 26 (Android 8.0), targetSdk 36, compileSdk 37 |
+| 包含 ABI | 通过 | arm64-v8a, armeabi-v7a, x86_64 |
+| Android 8.0+ ARM64 真机 | 未执行 | 无真机 |
+| 模拟器验证 | 未执行 | 无 AVD |
+| 通知权限拒绝/省电/重启 | 未执行 | 受设备条件阻塞 |
+| 后台同步系统调度 | 代码交付 | WorkManager 周期任务；未声称真机准点 |
+| APK 安装、启动、升级保留数据 | 未执行 | 无设备 |
+
+## 8. 未通过的工程目标
+
+- MSIX 在本机无法真实安装（阻塞，非应用逻辑失败）；EXE 安装包已实际安装/启动/卸载。
+- EXE 安装包的跨版本升级未执行。
+- Windows 真实模型调用无法验证（阻塞，无凭证）。
+- Android 真机与模拟器验证无法执行（阻塞，无设备）。
+- 60Hz 滚动预算、实际输入就绪探针、Windows 10 和 DPI 三档验证未执行。
+- 详见 [STATUS.md](STATUS.md)。

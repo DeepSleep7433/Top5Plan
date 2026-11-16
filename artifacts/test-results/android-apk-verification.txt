@@ -1,0 +1,35 @@
+--- apksigner ---
+Verifies
+Verified using v1 scheme (JAR signing): false
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): false
+Verified using v3.1 scheme (APK Signature Scheme v3.1): false
+Verified using v4 scheme (APK Signature Scheme v4): false
+Verified for SourceStamp: false
+Number of signers: 1
+Signer #1 certificate DN: CN=T5 Test Build, OU=Personal, O=T5Plan, L=Shanghai, ST=Shanghai, C=CN
+Signer #1 certificate SHA-256 digest: f862bf51934ce5160ada5253916511d17e873335674636a38efca5eddfb842a1
+Signer #1 certificate SHA-1 digest: 75fe5e6e2d622f966a5937558a63c1b1e213aa8e
+Signer #1 certificate MD5 digest: c43c0a41263326f5d224985d12872b37
+Signer #1 key algorithm: RSA
+Signer #1 key size (bits): 2048
+Signer #1 public key SHA-256 digest: 304e48ec82ce09e93b17c60ce5f1129bec2e89d2d6eca61f7fed842cbd8d0341
+Signer #1 public key SHA-1 digest: 46d6dd014567b411cf83ee1765b27b5ace67bf3d
+Signer #1 public key MD5 digest: 2f0664bcdd1bd29f62b3a95f260a6698
+--- badging ---
+package: name='com.t5plan.app' versionCode='1' versionName='1.0.0' platformBuildVersionName='17' platformBuildVersionCode='37' compileSdkVersion='37' compileSdkVersionCodename='17'
+sdkVersion:'26'
+targetSdkVersion:'36'
+uses-permission: name='android.permission.INTERNET'
+uses-permission: name='android.permission.ACCESS_NETWORK_STATE'
+uses-permission: name='android.permission.POST_NOTIFICATIONS'
+uses-permission: name='android.permission.RECEIVE_BOOT_COMPLETED'
+uses-permission: name='android.permission.WAKE_LOCK'
+uses-permission: name='android.permission.VIBRATE'
+uses-permission: name='android.permission.FOREGROUND_SERVICE'
+uses-permission: name='android.permission.FOREGROUND_SERVICE_SHORT_SERVICE'
+uses-permission: name='com.t5plan.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'
+--- ABIs ---
+lib/arm64-v8a
+lib/armeabi-v7a
+lib/x86_64

@@ -1,0 +1,31 @@
+{
+  "generated_at": "2026-11-16T03:45:57.252499Z",
+  "rows": {
+    "tasks": 10000,
+    "decisions": 5000,
+    "focus_records": 50000,
+    "tasks_count_check": 10000
+  },
+  "seed_ms": 1006,
+  "query_p95_ms": {
+    "today_due": 6,
+    "page_200": 0,
+    "search_single_chinese": 0,
+    "search_double_chinese": 0,
+    "search_long_phrase": 0,
+    "search_mixed": 0
+  },
+  "search_with_300ms_debounce_p95_ms": {
+    "single_chinese": 300,
+    "double_chinese": 300,
+    "long_phrase": 300,
+    "mixed": 300
+  },
+  "focus_aggregate_ms": 7,
+  "focus_aggregate_days": 31,
+  "database_bytes": 6156288,
+  "notes": [
+    "Database-only benchmark; not a UI scroll or app startup measurement.",
+    "Search P95 includes the configured 300ms debounce in the second map."
+  ]
+}

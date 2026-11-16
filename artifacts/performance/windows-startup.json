@@ -1,0 +1,33 @@
+{
+  "runs": 20,
+  "times_ms": [
+    400.2174,
+    232.0525,
+    225.9895,
+    229.8898,
+    193.5951,
+    243.1545,
+    356.1987,
+    199.3639,
+    297.0923,
+    204.0754,
+    249.7653,
+    196.7765,
+    249.7094,
+    339.0354,
+    231.7722,
+    188.6874,
+    235.6817,
+    187.2259,
+    302.4215,
+    189.8846
+  ],
+  "min_ms": 187.2259,
+  "p50_ms": 231.7722,
+  "p95_ms": 356.1987,
+  "max_ms": 400.2174,
+  "criteria": "process start -> main window handle present and Responding",
+  "dataset": "10,000 local tasks",
+  "build": "final Windows release with Skia",
+  "note": "Proxy metric; not input-ready measurement"
+}

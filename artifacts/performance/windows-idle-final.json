@@ -1,0 +1,12 @@
+{
+  "duration_seconds": 300.5,
+  "logical_processors": 24,
+  "cpu_time_seconds": 1.094,
+  "avg_cpu_percent_of_machine": 0.0152,
+  "private_bytes_end": 200323072,
+  "private_mib_end": 191.0,
+  "working_set_mib_end": 174.9,
+  "private_peak_mib": 200.7,
+  "working_peak_mib": 183.5,
+  "build": "final Windows release"
+}

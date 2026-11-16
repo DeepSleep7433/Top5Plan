@@ -1,0 +1,1 @@
+{"id":"eaae1fc7-349e-46d6-946d-75172dd44fdc","name":"模拟验证配置","base_url":"https://api.deepseek.com/v1","model":"deepseek-chat","timeout_seconds":120,"max_output_tokens":2000,"enabled":false,"has_api_key":true,"created_at":"2026-11-16T03:59:53.533233Z","updated_at":"2026-11-16T03:59:53.533233Z"}

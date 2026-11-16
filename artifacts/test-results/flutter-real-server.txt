@@ -1,0 +1,4 @@
+00:00 +0: loading E:/Human Intelligence Core/Top5Plan/client/test/real_server_sync_test.dart
+00:00 +0: real HTTP server round-trip uploads an offline task
+00:00 +1: two real devices preserve both edits and converge after conflict resolution
+00:00 +2: All tests passed!

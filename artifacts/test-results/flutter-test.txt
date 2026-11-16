@@ -1,0 +1,22 @@
+00:00 +0: loading E:/Human Intelligence Core/Top5Plan/client/test/performance_db_test.dart
+00:00 +0: E:/Human Intelligence Core/Top5Plan/client/test/performance_db_test.dart: 10k tasks / 5k decisions / 50k focus records read benchmark
+00:00 +1: E:/Human Intelligence Core/Top5Plan/client/test/real_server_sync_test.dart: real HTTP server round-trip uploads an offline task
+00:00 +2: E:/Human Intelligence Core/Top5Plan/client/test/real_server_sync_test.dart: two real devices preserve both edits and converge after conflict resolution
+00:02 +3: E:/Human Intelligence Core/Top5Plan/client/test/repository_test.dart: daily focus enforces the maximum of five without auto-filling
+00:02 +4: E:/Human Intelligence Core/Top5Plan/client/test/sync_client_test.dart: offline save creates an immutable pending operation and sync clears it
+00:02 +5: E:/Human Intelligence Core/Top5Plan/client/test/sync_client_test.dart: offline save creates an immutable pending operation and sync clears it
+00:02 +6: E:/Human Intelligence Core/Top5Plan/client/test/sync_client_test.dart: offline save creates an immutable pending operation and sync clears it
+00:02 +7: E:/Human Intelligence Core/Top5Plan/client/test/sync_client_test.dart: offline save creates an immutable pending operation and sync clears it
+00:02 +8: E:/Human Intelligence Core/Top5Plan/client/test/sync_client_test.dart: offline save creates an immutable pending operation and sync clears it
+00:02 +9: E:/Human Intelligence Core/Top5Plan/client/test/sync_client_test.dart: editing after a request is sent is not overwritten by the old response
+00:02 +10: E:/Human Intelligence Core/Top5Plan/client/test/sync_client_test.dart: version conflict is preserved for user resolution
+00:06 +11: E:/Human Intelligence Core/Top5Plan/client/test/widget_smoke_test.dart: (setUpAll)
+00:06 +11: E:/Human Intelligence Core/Top5Plan/client/test/widget_smoke_test.dart: Today screen mounts
+00:06 +12: E:/Human Intelligence Core/Top5Plan/client/test/widget_smoke_test.dart: Today screen mounts
+00:06 +13: E:/Human Intelligence Core/Top5Plan/client/test/widget_smoke_test.dart: Today screen mounts
+00:07 +14: E:/Human Intelligence Core/Top5Plan/client/test/widget_smoke_test.dart: Tasks screen mounts
+00:07 +15: E:/Human Intelligence Core/Top5Plan/client/test/widget_smoke_test.dart: Issues screen mounts
+00:07 +16: E:/Human Intelligence Core/Top5Plan/client/test/widget_smoke_test.dart: Review screen mounts
+00:07 +17: E:/Human Intelligence Core/Top5Plan/client/test/widget_smoke_test.dart: Focus screen mounts
+00:07 +18: E:/Human Intelligence Core/Top5Plan/client/test/widget_smoke_test.dart: (tearDownAll)
+00:07 +18: All tests passed!

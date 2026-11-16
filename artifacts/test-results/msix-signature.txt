@@ -1,0 +1,6 @@
+
+[32;1mStatus        : [0mValid
+[32;1mStatusMessage : [0m已验证签名。
+[32;1mSubject       : [0mCN=T5Plan
+[32;1mThumbprint    : [0m18251DDB0BD85699A12F460A2840520745F7C6BE
+

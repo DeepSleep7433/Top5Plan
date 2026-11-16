@@ -1,0 +1,7 @@
+Package: release/1.0.0/windows/t5-setup-1.0.0-x64.exe
+Type: Inno Setup 6.7.4 per-user EXE installer, unsigned test build
+Silent install: exit 0, t5_plan.exe and unins000.exe present
+Launch from installed directory: alive=true responding=true title=T5 决策
+Silent uninstall: exit 0, program directory removed
+App data preservation: %APPDATA%\com.t5plan\t5_plan remained present before and after uninstall
+Signature: NotSigned (test build; SmartScreen may show unknown publisher)

@@ -1,0 +1,47 @@
+# Flutter / Dart
+client/.dart_tool/
+client/.packages
+client/build/
+client/.flutter-plugins
+client/.flutter-plugins-dependencies
+client/windows/flutter/ephemeral/
+client/ios/Flutter/ephemeral/
+client/macos/Flutter/ephemeral/
+client/linux/flutter/ephemeral/
+
+# Android
+client/android/.gradle/
+client/android/build/
+client/android/local.properties
+
+# Server
+server/t5d
+server/t5d.exe
+*.log
+
+# Local secrets / test runtime
+.env
+*.pfx
+!signing/T5Plan-Test.pfx
+client/android/key.properties
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.iml
+
+# Local packaging staging
+build/
+
+# Release binaries are delivery artifacts, not source blobs.
+release/**/*.exe
+release/**/*.msix
+release/**/*.apk
+release/**/*.zip
+release/**/*.tar.gz
+release/**/t5d-linux-amd64
+
+# Local integration-test database dumps
+artifacts/backup/
