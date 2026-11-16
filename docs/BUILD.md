@@ -102,8 +102,11 @@ APK 产物：`client/build/app/outputs/flutter-apk/app-release.apk`。本工作�
 - minSdk 26（Android 8.0），targetSdk 36，compileSdk 37。
 - ABI：arm64-v8a、armeabi-v7a、x86_64。
 - v2 APK 签名校验通过，签名证书为测试证书 `CN=T5 Test Build`。
+- Manifest 声明 `REQUEST_INSTALL_PACKAGES`，并通过 `FileProvider` 共享缓存目录中的已校验 APK。
+- 应用内更新要求公告提供有效 SHA-256，检查通过后才调起系统安装器。
+- 后续正式更新 APK 必须继续使用同一签名证书，否则 Android 会拒绝覆盖安装。
 
-未连接 Android 真机时不能声称真机通过。
+未连接 Android 真机时不能声称真机安装/升级通过。
 
 ## 4. 服务端
 

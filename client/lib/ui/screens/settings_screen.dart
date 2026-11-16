@@ -9,6 +9,7 @@ import '../../core/api/api_client.dart';
 import '../../core/db/database.dart';
 import '../../core/app_info.dart';
 import '../../core/providers.dart';
+import '../../core/updates/android_apk_installer.dart';
 import '../../core/updates/update_service.dart';
 import '../../core/sync/entity_codec.dart';
 import '../../core/sync/background_sync.dart';
@@ -48,6 +49,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   bool _autoStart = false;
   bool _syncPaused = false;
   bool _autoUpdateCheck = true;
+  bool _installingApk = false;
+  double _apkProgress = 0;
 
   @override
   void initState() {
@@ -260,7 +263,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
             _UpdateResult(
               state: ref.watch(updateProvider),
+              installingApk: _installingApk,
+              apkProgress: _apkProgress,
               onOpenDownload: _openUpdateDownload,
+              onInstallAndroid: _installAndroidUpdate,
             ),
           ],
         ),
@@ -621,6 +627,36 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Future<void> _setAutoUpdateCheck(bool value) async {
     ref.read(appPreferencesProvider).autoUpdateCheck = value;
     setState(() => _autoUpdateCheck = value);
+  }
+
+  Future<void> _installAndroidUpdate() async {
+    final release = ref.read(updateProvider).latest;
+    if (release == null || _installingApk) return;
+    setState(() {
+      _installingApk = true;
+      _apkProgress = 0;
+    });
+    try {
+      final result = await AndroidApkInstaller().downloadAndInstall(
+        release,
+        onProgress: (value) {
+          if (mounted) setState(() => _apkProgress = value);
+        },
+      );
+      if (!mounted) return;
+      await showNotice(
+        context,
+        result.permissionRequired
+            ? '已打开“安装未知应用”设置；允许 T5 后返回，再点击“下载并安装”'
+            : 'APK 已校验并调起系统安装器',
+      );
+    } on ApkUpdateException catch (e) {
+      if (mounted) await showError(context, e.message);
+    } catch (e) {
+      if (mounted) await showError(context, e);
+    } finally {
+      if (mounted) setState(() => _installingApk = false);
+    }
   }
 
   Future<void> _openUpdateDownload() async {
@@ -1002,9 +1038,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 }
 
 class _UpdateResult extends StatelessWidget {
-  const _UpdateResult({required this.state, required this.onOpenDownload});
+  const _UpdateResult({
+    required this.state,
+    required this.installingApk,
+    required this.apkProgress,
+    required this.onOpenDownload,
+    required this.onInstallAndroid,
+  });
   final UpdateState state;
+  final bool installingApk;
+  final double apkProgress;
   final VoidCallback onOpenDownload;
+  final VoidCallback onInstallAndroid;
 
   @override
   Widget build(BuildContext context) {
@@ -1052,11 +1097,18 @@ class _UpdateResult extends StatelessWidget {
                 child: Text('新版本 v${release.version}${release.mandatory ? ' · 重要更新' : ''}',
                     style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5)),
               ),
-              TextButton.icon(
-                onPressed: onOpenDownload,
-                icon: const Icon(Icons.download, size: 16),
-                label: const Text('打开下载'),
-              ),
+              if (Platform.isAndroid)
+                FilledButton.icon(
+                  onPressed: installingApk ? null : onInstallAndroid,
+                  icon: const Icon(Icons.system_update_alt, size: 16),
+                  label: Text(installingApk ? '下载中…' : '下载并安装'),
+                )
+              else
+                TextButton.icon(
+                  onPressed: onOpenDownload,
+                  icon: const Icon(Icons.download, size: 16),
+                  label: const Text('打开下载'),
+                ),
             ],
           ),
           if (release.releaseNotes.isNotEmpty)
@@ -1070,6 +1122,26 @@ class _UpdateResult extends StatelessWidget {
               padding: const EdgeInsets.only(top: 5),
               child: SelectableText('SHA-256: ${release.sha256}',
                   style: const TextStyle(fontSize: 10, fontFamily: 'Consolas', color: AppColors.muted)),
+            ),
+          if (Platform.isAndroid && installingApk)
+            Padding(
+              padding: const EdgeInsets.only(top: 7),
+              child: LinearProgressIndicator(
+                value: apkProgress <= 0 ? null : apkProgress,
+                minHeight: 3,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+          if (Platform.isAndroid)
+            Padding(
+              padding: const EdgeInsets.only(top: 5),
+              child: Text(
+                'APK 会先校验公告中的 SHA-256，再调起系统安装器；需要允许 T5 安装未知应用。',
+                style: Theme.of(context)
+                    .textTheme
+                    .bodySmall
+                    ?.copyWith(color: AppColors.muted),
+              ),
             ),
         ],
       ),

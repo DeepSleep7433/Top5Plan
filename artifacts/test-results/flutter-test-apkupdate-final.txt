@@ -1,0 +1,27 @@
+00:00 +0: loading E:/Human Intelligence Core/Top5Plan/client/test/android_apk_installer_test.dart
+00:00 +0: E:/Human Intelligence Core/Top5Plan/client/test/android_apk_installer_test.dart: downloads APK and accepts matching SHA-256
+00:00 +1: E:/Human Intelligence Core/Top5Plan/client/test/performance_db_test.dart: 10k tasks / 5k decisions / 50k focus records read benchmark
+00:00 +2: E:/Human Intelligence Core/Top5Plan/client/test/android_apk_installer_test.dart: rejects mismatched SHA-256 and removes partial file
+00:00 +3: E:/Human Intelligence Core/Top5Plan/client/test/android_apk_installer_test.dart: rejects missing SHA-256 before network access
+00:00 +4: E:/Human Intelligence Core/Top5Plan/client/test/real_server_sync_test.dart: real HTTP server round-trip uploads an offline task
+00:00 +5: E:/Human Intelligence Core/Top5Plan/client/test/real_server_sync_test.dart: two real devices preserve both edits and converge after conflict resolution
+00:00 +6: E:/Human Intelligence Core/Top5Plan/client/test/repository_test.dart: daily focus enforces the maximum of five without auto-filling
+00:00 +7: E:/Human Intelligence Core/Top5Plan/client/test/sync_client_test.dart: offline save creates an immutable pending operation and sync clears it
+00:00 +8: E:/Human Intelligence Core/Top5Plan/client/test/sync_client_test.dart: offline save creates an immutable pending operation and sync clears it
+00:00 +9: E:/Human Intelligence Core/Top5Plan/client/test/sync_client_test.dart: offline save creates an immutable pending operation and sync clears it
+00:00 +10: E:/Human Intelligence Core/Top5Plan/client/test/sync_client_test.dart: offline save creates an immutable pending operation and sync clears it
+00:00 +11: E:/Human Intelligence Core/Top5Plan/client/test/repository_test.dart: JSON restore creates new IDs and never overwrites existing rows
+00:00 +12: E:/Human Intelligence Core/Top5Plan/client/test/sync_client_test.dart: editing after a request is sent is not overwritten by the old response
+00:00 +13: E:/Human Intelligence Core/Top5Plan/client/test/sync_client_test.dart: version conflict is preserved for user resolution
+00:00 +14: E:/Human Intelligence Core/Top5Plan/client/test/update_service_test.dart: update checker parses a server-published release
+00:01 +15: E:/Human Intelligence Core/Top5Plan/client/test/widget_test.dart: monthly recurrence clamps to the last day of the month
+00:01 +16: E:/Human Intelligence Core/Top5Plan/client/test/widget_test.dart: daily and weekly recurrence cross year boundaries
+00:01 +17: E:/Human Intelligence Core/Top5Plan/client/test/widget_smoke_test.dart: (setUpAll)
+00:01 +17: E:/Human Intelligence Core/Top5Plan/client/test/widget_smoke_test.dart: Today screen mounts
+00:02 +18: E:/Human Intelligence Core/Top5Plan/client/test/widget_smoke_test.dart: Tasks screen mounts
+00:02 +19: E:/Human Intelligence Core/Top5Plan/client/test/widget_smoke_test.dart: Issues screen mounts
+00:02 +20: E:/Human Intelligence Core/Top5Plan/client/test/widget_smoke_test.dart: Review screen mounts
+00:02 +21: E:/Human Intelligence Core/Top5Plan/client/test/widget_smoke_test.dart: Focus screen mounts
+00:02 +22: E:/Human Intelligence Core/Top5Plan/client/test/widget_smoke_test.dart: Settings screen mounts
+00:03 +23: E:/Human Intelligence Core/Top5Plan/client/test/widget_smoke_test.dart: (tearDownAll)
+00:03 +23: All tests passed!

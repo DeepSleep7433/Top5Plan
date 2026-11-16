@@ -31,13 +31,15 @@
     "versioned sync/conflict preservation",
     "shared focus takeover",
     "AI assistance/reports",
+    "Windows EXE per-user installer",
     "in-app update announcement check",
-    "Windows EXE per-user installer"
+    "Android in-app APK download, SHA-256 verification and system installer launch"
   ],
   "update_announcement": {
     "client_endpoint": "/api/v1/app-updates/latest",
     "publish_cli": "t5d publish-release",
     "client_check": "manual + startup/resume + every 6 hours",
-    "auto_install": false
+    "auto_install": false,
+    "android_install": "in-app HTTPS download -> SHA-256 -> FileProvider -> system installer"
   }
 }

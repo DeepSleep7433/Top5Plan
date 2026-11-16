@@ -4,7 +4,9 @@ SHA-256 校验见同目录 `SHA256SUMS.txt`。
 
 ## 应用内更新
 
-服务端提供 `/api/v1/app-updates/latest` 版本公告；客户端设置页“应用更新”可手动检查，启动、恢复前台及每 6 小时自动接收更新提示。下载由外部浏览器打开，不静默安装。
+服务端提供 `/api/v1/app-updates/latest` 版本公告；客户端设置页“应用更新”可手动检查，启动、恢复前台及每 6 小时自动接收更新提示。
+
+Android：应用内下载 APK、强制校验公告 SHA-256、通过 FileProvider 调起系统安装器；需要用户允许“安装未知应用”，不会静默安装。Windows：打开外部下载页面。
 
 ## Windows EXE 安装包（推荐给当前无法安装 MSIX 的机器）
 
@@ -49,6 +51,7 @@ Add-AppxPackage .\t5_plan.msix
 - ABI：arm64-v8a、armeabi-v7a、x86_64
 - 签名：APK Signature Scheme v2，测试证书 `CN=T5 Test Build`
 - **这是测试签名包，不是应用商店/正式发布签名产物。**
+- 应用内更新要求后续 APK 使用同一签名证书才能覆盖安装。
 - 未连接真机/模拟器，未验证安装、启动、升级、通知和后台调度。
 
 ## Linux 服务端

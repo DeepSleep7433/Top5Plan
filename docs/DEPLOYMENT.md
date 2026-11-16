@@ -86,7 +86,7 @@ docker compose exec t5d /app/t5d rotate-generation
 docker compose exec t5d /app/t5d publish-release   -platform windows   -version 1.0.1   -url https://download.example.com/t5-setup-1.0.1-x64.exe   -sha256 <installer-sha256>   -notes "修复同步问题并新增更新入口"   -channel stable
 ```
 
-Android 使用 `-platform android` 并指向 APK。下载地址应为 HTTPS；`sha256` 可选但建议提供。
+Android 使用 `-platform android` 并指向 APK。下载地址必须为 HTTPS；Android 应用内更新强制要求有效 `sha256`，否则客户端拒绝安装。
 也可以由已配对设备调用 `POST /api/v1/app-updates` 发布，或 `GET /api/v1/app-updates` 查看。
 回滚公告可调用 `DELETE /api/v1/app-updates/{id}` 将其停用。
 

@@ -32,6 +32,8 @@ go test ./...
 | OpenAI 兼容请求头/模型/max_tokens/错误分类/超时不确定 | 通过（模拟 HTTP 供应商） | `ai/provider_test.go` |
 | 服务端版本公告发布、最高版本选择、无更新/停用 | 通过 | `internal/integration/updates_test.go` |
 | 客户端更新公告解析与按钮/自动检查 | 通过 | `test/update_service_test.dart` + 设置页 Widget 测试 |
+| Android APK 下载与 SHA-256 校验（匹配/不匹配/缺失） | 通过（单元） | `test/android_apk_installer_test.dart` |
+| Android 应用内调起系统安装器 | 未执行（代码/构建完成） | 需要 Android 真机/模拟器；`MainActivity.kt` + FileProvider + `REQUEST_INSTALL_PACKAGES` |
 | 日报/周报时间计算与周周期 | 通过 | `ai/scheduler_test.go` |
 
 ## 2. 客户端本地
@@ -52,7 +54,7 @@ flutter test
 | 同步期间继续编辑，旧响应不覆盖新内容 | 通过 |
 | 版本冲突保留本地和服务端双方内容 | 通过 |
 | 今日、待办、问题箱、复盘、专注、设置页面 Widget 冒烟挂载 | 通过 |
-| 最终 `flutter test`（含更新检查） | **20 项通过，0 失败**（`flutter-test-update.txt` / `flutter-test-final.txt`） |
+| 最终 `flutter test`（含更新检查与 APK 校验） | **23 项通过，0 失败**（见最终测试输出） |
 | 最终 `flutter analyze` | **0 个编译错误**；64 条 info/warning（含弃用 API 提示与测试未用 import），见 `flutter-analyze.txt` |
 
 ## 3. 真实 HTTP 客户端 ↔ 服务端
