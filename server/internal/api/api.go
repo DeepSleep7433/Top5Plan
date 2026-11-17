@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"strconv"
 	"strings"
@@ -69,6 +70,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/app-updates/latest", s.latestAppUpdate)
 
 	authed := http.NewServeMux()
+	authed.HandleFunc("POST /api/v1/devices/pairing-code", s.createPairingCode)
 	authed.HandleFunc("GET /api/v1/devices", s.listDevices)
 	authed.HandleFunc("DELETE /api/v1/devices/{id}", s.revokeDevice)
 	authed.HandleFunc("POST /api/v1/sync/push", s.syncPush)
@@ -162,16 +164,51 @@ func (s *Server) ready(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"status": "ready", "database": "ok", "migrations": "current"})
 }
 
+func clientKey(r *http.Request) string {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err == nil && host != "" {
+		return host
+	}
+	return r.RemoteAddr
+}
+
+func (s *Server) createPairingCode(w http.ResponseWriter, r *http.Request) {
+	if err := s.Auth.InvalidateOpenCodes(r.Context()); err != nil {
+		writeError(w, http.StatusInternalServerError, "pairing_failed", "cannot invalidate old pairing codes", nil)
+		return
+	}
+	code, expires, err := s.Auth.CreatePairingCode(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "pairing_failed", "cannot create pairing code", nil)
+		return
+	}
+	writeJSON(w, http.StatusCreated, map[string]any{
+		"pairing_code":       code,
+		"expires_at":         expires,
+		"expires_in_seconds": int(time.Until(expires).Seconds()),
+		"code_length":        6,
+	})
+}
+
 func (s *Server) pairDevice(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		PairingToken string `json:"pairing_token"`
+		PairingCode  string `json:"pairing_code"`
 		DeviceName   string `json:"device_name"`
 		Platform     string `json:"platform"`
 	}
 	if !decodeJSON(w, r, &in) {
 		return
 	}
-	dev, token, err := s.Auth.Pair(r.Context(), in.PairingToken, in.DeviceName, in.Platform)
+	if !s.Auth.AllowPairAttempt(clientKey(r)) {
+		writeError(w, http.StatusTooManyRequests, "pairing_rate_limited", "too many pairing attempts; try again later", nil)
+		return
+	}
+	code := in.PairingCode
+	if code == "" {
+		code = in.PairingToken
+	}
+	dev, token, err := s.Auth.Pair(r.Context(), code, in.DeviceName, in.Platform)
 	if err != nil {
 		if errors.Is(err, auth.ErrInvalidCode) {
 			writeError(w, http.StatusUnauthorized, "invalid_pairing_code", err.Error(), nil)

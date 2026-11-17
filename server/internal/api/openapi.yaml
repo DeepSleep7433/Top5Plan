@@ -47,9 +47,10 @@ paths:
           application/json:
             schema:
               type: object
-              required: [pairing_token, device_name, platform]
+              required: [device_name, platform]
               properties:
-                pairing_token: {type: string}
+                pairing_code: {type: string, description: Six-digit one-time code valid for 30 seconds, example: "042731"}
+                pairing_token: {type: string, deprecated: true, description: Legacy one-time code field}
                 device_name: {type: string, maxLength: 120}
                 platform: {type: string, enum: [windows, android, unknown]}
       responses:
@@ -78,6 +79,27 @@ paths:
                   devices:
                     type: array
                     items: {$ref: "#/components/schemas/Device"}
+  /devices/pairing-code:
+    post:
+      tags: [Devices]
+      summary: Issue the current six-digit pairing code on demand
+      description: |
+        Requires an already-paired device. Invalidates previous unused codes and
+        returns a new six-digit code valid for 30 seconds. The code is consumed
+        once by POST /devices/pair. Pairing attempts are rate limited.
+      responses:
+        "201":
+          description: On-demand pairing code
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  pairing_code: {type: string, example: "042731"}
+                  expires_at: {type: string, format: date-time}
+                  expires_in_seconds: {type: integer}
+                  code_length: {type: integer, example: 6}
+        "429": {$ref: "#/components/responses/Error"}
   /devices/{id}:
     delete:
       tags: [Devices]

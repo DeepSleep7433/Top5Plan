@@ -16,7 +16,10 @@ go test ./...
 | 用例 | 结果 | 证据 |
 | --- | --- | --- |
 | 迁移、ready、同步序号初始化 | 通过 | `go-test2.log` |
-| 配对码单次消费、错误码、令牌撤销 | 通过 | `internal/integration/auth_test.go` |
+| 6 位配对码格式、30 秒 TTL、单次消费、新码作废旧码、令牌撤销 | 通过 | `internal/integration/auth_test.go` |
+| 已配对设备按需生成 6 位码并用于第二设备 | 通过 | `internal/integration/api_test.go` |
+| 配对尝试限流 | 通过 | `TestPairingAttemptRateLimit` |
+| 客户端 6 位码申请接口 | 通过 | `test/pairing_code_test.dart` |
 | push 幂等重试不重复创建版本 | 通过 | `sync_test.go` |
 | base_version 冲突返回服务端当前实体 | 通过 | `sync_test.go` |
 | 删除 vs 离线编辑不复活 | 通过 | `sync_test.go` |
@@ -54,7 +57,7 @@ flutter test
 | 同步期间继续编辑，旧响应不覆盖新内容 | 通过 |
 | 版本冲突保留本地和服务端双方内容 | 通过 |
 | 今日、待办、问题箱、复盘、专注、设置页面 Widget 冒烟挂载 | 通过 |
-| 最终 `flutter test`（含更新检查与 APK 校验） | **23 项通过，0 失败**（见最终测试输出） |
+| 最终 `flutter test`（含更新检查与 APK 校验） | **24 项通过，0 失败**（见最终测试输出） |
 | 最终 `flutter analyze` | **0 个编译错误**；64 条 info/warning（含弃用 API 提示与测试未用 import），见 `flutter-analyze.txt` |
 
 ## 3. 真实 HTTP 客户端 ↔ 服务端

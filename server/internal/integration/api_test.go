@@ -131,3 +131,35 @@ func TestRecoverInterruptedJobBecomesUncertain(t *testing.T) {
 		t.Fatalf("job after restart = %s/%s", status, code)
 	}
 }
+
+func TestOnDemandSixDigitPairingCode(t *testing.T) {
+	_, ts, token := newAPI(t)
+	resp, body := request(t, ts, token, "POST", "/api/v1/devices/pairing-code", nil)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("pairing-code status = %d %+v", resp.StatusCode, body)
+	}
+	code, _ := body["pairing_code"].(string)
+	if len(code) != 6 {
+		t.Fatalf("pairing code = %q", code)
+	}
+	resp, paired := request(t, ts, "", "POST", "/api/v1/devices/pair", map[string]any{
+		"pairing_code": code,
+		"device_name":  "second device",
+		"platform":     "android",
+	})
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("pair with six-digit code: %d %+v", resp.StatusCode, paired)
+	}
+	if paired["device_token"] == nil || paired["device_token"] == "" {
+		t.Fatal("device token missing")
+	}
+	// The code is single-use.
+	resp, _ = request(t, ts, "", "POST", "/api/v1/devices/pair", map[string]any{
+		"pairing_code": code,
+		"device_name":  "replay",
+		"platform":     "android",
+	})
+	if resp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("pairing replay status = %d", resp.StatusCode)
+	}
+}

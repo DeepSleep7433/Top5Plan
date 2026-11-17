@@ -5,12 +5,13 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"database/sql"
-	"encoding/base32"
 	"encoding/base64"
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"math/big"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -34,6 +35,9 @@ type Device struct {
 type Service struct {
 	Store *store.Store
 	TTL   time.Duration
+
+	mu       sync.Mutex
+	attempts map[string][]time.Time
 }
 
 func HashToken(raw string) string {
@@ -42,12 +46,47 @@ func HashToken(raw string) string {
 }
 
 func randomCode() (string, error) {
-	b := make([]byte, 20)
-	if _, err := rand.Read(b); err != nil {
+	n, err := rand.Int(rand.Reader, big.NewInt(1000000))
+	if err != nil {
 		return "", err
 	}
-	raw := strings.ToUpper(base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString(b))
-	return raw[:5] + "-" + raw[5:10] + "-" + raw[10:15] + "-" + raw[15:20] + "-" + raw[20:25], nil
+	return fmt.Sprintf("%06d", n.Int64()), nil
+}
+
+// InvalidateOpenCodes makes the newest on-demand code the only usable one.
+// It is called before issuing a new 30-second code so a stale code displayed
+// on another device cannot still be used after the user asks for a refresh.
+func (s *Service) InvalidateOpenCodes(ctx context.Context) error {
+	_, err := s.Store.DB.ExecContext(ctx,
+		`UPDATE pairing_codes SET used_at = UTC_TIMESTAMP(6)
+		 WHERE used_at IS NULL`)
+	return err
+}
+
+// AllowPairAttempt applies a simple per-client in-memory throttle. A six-digit
+// code has a small keyspace, so pairing attempts must be rate limited in
+// addition to the 30-second expiry.
+func (s *Service) AllowPairAttempt(clientKey string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.attempts == nil {
+		s.attempts = map[string][]time.Time{}
+	}
+	cutoff := time.Now().Add(-time.Minute)
+	list := s.attempts[clientKey]
+	kept := list[:0]
+	for _, t := range list {
+		if t.After(cutoff) {
+			kept = append(kept, t)
+		}
+	}
+	if len(kept) >= 6 {
+		s.attempts[clientKey] = kept
+		return false
+	}
+	kept = append(kept, time.Now())
+	s.attempts[clientKey] = kept
+	return true
 }
 
 func randomToken() (string, error) {

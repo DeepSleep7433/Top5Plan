@@ -138,7 +138,7 @@ func dbOnly() (*store.Store, context.Context, error) {
 
 func pairingCLI() error {
 	fs := flag.NewFlagSet("pair", flag.ExitOnError)
-	ttl := fs.Duration("ttl", 10*time.Minute, "pairing code lifetime")
+	ttl := fs.Duration("ttl", 30*time.Second, "pairing code lifetime")
 	fs.Parse(os.Args[1:])
 	st, ctx, err := dbOnly()
 	if err != nil {
@@ -146,6 +146,9 @@ func pairingCLI() error {
 	}
 	defer st.Close()
 	svc := &auth.Service{Store: st, TTL: *ttl}
+	if err := svc.InvalidateOpenCodes(ctx); err != nil {
+		return err
+	}
 	code, expires, err := svc.CreatePairingCode(ctx)
 	if err != nil {
 		return err

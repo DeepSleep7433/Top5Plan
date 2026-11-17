@@ -46,7 +46,7 @@ curl http://127.0.0.1:8080/readyz
 curl http://127.0.0.1:8080/api/v1/openapi.yaml
 ```
 
-生成一次性配对码：
+生成 6 位一次性配对码（默认 30 秒有效）：
 
 ```bash
 docker compose exec t5d /app/t5d pair
@@ -55,7 +55,7 @@ docker compose exec t5d /app/t5d pair
 ### 2. Windows / Android 客户端
 
 1. 打开设置，填写服务器地址（生产必须 HTTPS）。
-2. 输入服务器命令生成的一次性配对码，完成配对。
+2. 输入 6 位一次性配对码完成配对。已配对设备可在设置页“生成 30 秒绑定码”按需申请，码每 30 秒轮换。
 3. 本地增删改立即落 SQLite；约 2 秒后合并推送，前台每 30 秒检查远端。
 4. 关闭 Windows 主窗口默认驻留托盘；托盘菜单可打开、快速记录、暂停同步、彻底退出。
 

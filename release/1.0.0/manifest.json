@@ -33,7 +33,8 @@
     "AI assistance/reports",
     "Windows EXE per-user installer",
     "in-app update announcement check",
-    "Android in-app APK download, SHA-256 verification and system installer launch"
+    "Android in-app APK download, SHA-256 verification and system installer launch",
+    "on-demand six-digit 30-second pairing codes for Windows and Android"
   ],
   "update_announcement": {
     "client_endpoint": "/api/v1/app-updates/latest",
@@ -41,5 +42,13 @@
     "client_check": "manual + startup/resume + every 6 hours",
     "auto_install": false,
     "android_install": "in-app HTTPS download -> SHA-256 -> FileProvider -> system installer"
+  },
+  "pairing": {
+    "code_length": 6,
+    "ttl_seconds": 30,
+    "issue_endpoint": "POST /api/v1/devices/pairing-code",
+    "code_single_use": true,
+    "new_code_invalidates_old": true,
+    "attempt_limit_per_client_per_minute": 6
   }
 }

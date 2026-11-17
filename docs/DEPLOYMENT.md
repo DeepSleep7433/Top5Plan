@@ -60,7 +60,9 @@ curl https://t5.example.com/readyz
 docker compose exec t5d /app/t5d pair
 ```
 
-把配对码在客户端设置页使用一次。客户端令牌可撤销：
+该命令生成 6 位、默认 30 秒有效的一次性绑定码。也可由已配对设备调用
+`POST /api/v1/devices/pairing-code` 按需生成，设备设置页有“生成 30 秒绑定码”入口。
+新码会作废旧码，码只能消费一次，配对尝试有限流。客户端内部令牌可撤销：
 
 ```bash
 docker compose exec t5d /app/t5d devices

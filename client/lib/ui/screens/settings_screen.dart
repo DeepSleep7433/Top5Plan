@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' hide appBuildNumber;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -176,9 +178,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 Expanded(
                   child: TextField(
                     controller: _pairCode,
+                    keyboardType: TextInputType.number,
+                    maxLength: 6,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                     decoration: const InputDecoration(
-                      labelText: '一次性配对码',
-                      hintText: '在服务器运行 t5d pair 获取',
+                      labelText: '6 位一次性绑定码',
+                      hintText: '30 秒有效，需要时再生成',
+                      counterText: '',
                     ),
                   ),
                 ),
@@ -204,6 +210,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   icon: Icon(_syncPaused ? Icons.play_arrow : Icons.pause, size: 16),
                   label: Text(_syncPaused ? '恢复同步' : '暂停同步'),
                 ),
+                if (_paired)
+                  OutlinedButton.icon(
+                    onPressed: _showPairingCode,
+                    icon: const Icon(Icons.pin_outlined, size: 16),
+                    label: const Text('生成 30 秒绑定码'),
+                  ),
                 if (_paired)
                   TextButton.icon(
                     onPressed: _manageDevices,
@@ -741,6 +753,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     setState(() => _syncPaused = next);
   }
 
+  Future<void> _showPairingCode() async {
+    await showDialog<void>(
+      context: context,
+      builder: (context) => const _PairingCodeDialog(),
+    );
+  }
+
   Future<void> _manageDevices() async {
     try {
       final result = await ref.read(apiClientProvider).listDevices();
@@ -1145,6 +1164,127 @@ class _UpdateResult extends StatelessWidget {
             ),
         ],
       ),
+    );
+  }
+}
+
+class _PairingCodeDialog extends ConsumerStatefulWidget {
+  const _PairingCodeDialog();
+  @override
+  ConsumerState<_PairingCodeDialog> createState() => _PairingCodeDialogState();
+}
+
+class _PairingCodeDialogState extends ConsumerState<_PairingCodeDialog> {
+  String? _code;
+  int _remaining = 0;
+  String? _error;
+  bool _loading = false;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _requestCode();
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      if (_remaining > 0) {
+        setState(() => _remaining--);
+      } else if (!_loading) {
+        _requestCode();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _requestCode() async {
+    if (_loading) return;
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final out = await ref.read(apiClientProvider).createPairingCode();
+      if (!mounted) return;
+      final seconds = (out['expires_in_seconds'] as num?)?.toInt() ?? 30;
+      setState(() {
+        _code = out['pairing_code']?.toString();
+        _remaining = seconds.clamp(1, 60);
+      });
+    } catch (e) {
+      if (mounted) setState(() => _error = e.toString());
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final code = _code;
+    final spaced = code == null || code.length != 6
+        ? '------'
+        : '${code.substring(0, 3)} ${code.substring(3)}';
+    return AlertDialog(
+      title: const Text('临时绑定码'),
+      content: SizedBox(
+        width: 430,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              spaced,
+              style: const TextStyle(
+                fontSize: 42,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 5,
+                fontFamily: 'Consolas',
+              ),
+            ),
+            const SizedBox(height: 5),
+            Text(
+              _error ?? (_code == null ? '正在申请…' : '$_remaining 秒后自动轮换'),
+              style: TextStyle(
+                fontSize: 12,
+                color: _error == null ? AppColors.muted : AppColors.danger,
+              ),
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              '在另一台设备的服务器配对框输入此 6 位码。码只在此弹窗打开期间申请，关闭后不再刷新；旧码会被新码作废。',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 11.5, height: 1.45),
+            ),
+            if (_loading)
+              const Padding(
+                padding: EdgeInsets.only(top: 10),
+                child: LinearProgressIndicator(minHeight: 2),
+              ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: code == null
+              ? null
+              : () async {
+                  await Clipboard.setData(ClipboardData(text: code));
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('绑定码已复制')),
+                    );
+                  }
+                },
+          child: const Text('复制'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('关闭'),
+        ),
+      ],
     );
   }
 }

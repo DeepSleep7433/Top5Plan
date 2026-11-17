@@ -1,0 +1,12 @@
+?   	github.com/t5plan/t5/server/cmd/t5d	[no test files]
+ok  	github.com/t5plan/t5/server/internal/ai	0.451s
+?   	github.com/t5plan/t5/server/internal/api	[no test files]
+?   	github.com/t5plan/t5/server/internal/auth	[no test files]
+?   	github.com/t5plan/t5/server/internal/config	[no test files]
+?   	github.com/t5plan/t5/server/internal/focus	[no test files]
+ok  	github.com/t5plan/t5/server/internal/integration	15.010s
+?   	github.com/t5plan/t5/server/internal/settings	[no test files]
+?   	github.com/t5plan/t5/server/internal/store	[no test files]
+?   	github.com/t5plan/t5/server/internal/sync	[no test files]
+?   	github.com/t5plan/t5/server/internal/updates	[no test files]
+?   	github.com/t5plan/t5/server/migrations	[no test files]

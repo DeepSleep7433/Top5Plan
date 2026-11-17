@@ -42,7 +42,14 @@ uses-permission: name='android.permission.FOREGROUND_SERVICE'
 uses-permission: name='android.permission.FOREGROUND_SERVICE_SHORT_SERVICE'
 permission: com.t5plan.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION
 uses-permission: name='com.t5plan.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'
---- ABI ---
+--- provider ---
+        A: android:name(0x01010003)="androidx.core.content.FileProvider" (Raw: "androidx.core.content.FileProvider")
+        A: android:exported(0x01010010)=(type 0x12)0x0
+        A: android:authorities(0x01010018)="com.t5plan.app.fileprovider" (Raw: "com.t5plan.app.fileprovider")
+        A: android:grantUriPermissions(0x0101001b)=(type 0x12)0xffffffff
+        E: meta-data (line=93)
+          A: android:name(0x01010003)="android.support.FILE_PROVIDER_PATHS" (Raw: "android.support.FILE_PROVIDER_PATHS")
+--- ABIs ---
 lib/arm64-v8a
 lib/armeabi-v7a
 lib/x86_64

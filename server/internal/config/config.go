@@ -26,7 +26,7 @@ func Load() (Config, error) {
 	cfg := Config{
 		Addr:             env("T5_ADDR", ":8080"),
 		DBDSN:            env("T5_DB_DSN", ""),
-		PairingTTL:       10 * time.Minute,
+		PairingTTL:       30 * time.Second,
 		SyncBatchLimit:   100,
 		ChangesPageLimit: 500,
 		JobWorkerEvery:   2 * time.Second,

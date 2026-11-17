@@ -88,10 +88,13 @@ class ApiClient {
     required String platform,
   }) =>
       _request('POST', '/devices/pair', auth: false, body: {
-        'pairing_token': pairingToken,
+        'pairing_code': pairingToken,
         'device_name': deviceName,
         'platform': platform,
       });
+
+  Future<Map<String, dynamic>> createPairingCode() =>
+      _request('POST', '/devices/pairing-code');
 
   Future<Map<String, dynamic>> push(List<Map<String, dynamic>> operations) =>
       _request('POST', '/sync/push', body: {'operations': operations});

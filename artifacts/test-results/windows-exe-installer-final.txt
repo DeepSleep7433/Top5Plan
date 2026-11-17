@@ -7,3 +7,4 @@ Silent uninstall: exit 0; program directory removed.
 App data: %APPDATA%\com.t5plan preserved after uninstall.
 Auto update check from final Windows app reached server: HTTP 200 GET /api/v1/app-updates/latest.
 Android APK in-app install remains unexecuted on a real device; download/SHA-256 unit tests passed.
+Six-digit 30-second pairing UI is included in this build.
