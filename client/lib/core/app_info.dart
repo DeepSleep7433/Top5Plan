@@ -1,6 +1,6 @@
 /// Release identity shown in Settings and sent to the update service.
-const String appVersion = '1.4.0';
-const int appBuildNumber = 6;
+const String appVersion = '1.5.0';
+const int appBuildNumber = 7;
 
 /// Production deployment defaults to the HK server. Users can still override
 /// this in Settings for self-hosted or local development instances.

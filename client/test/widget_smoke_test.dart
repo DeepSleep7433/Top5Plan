@@ -19,6 +19,7 @@ import 'package:t5_plan/ui/screens/review_screen.dart';
 import 'package:t5_plan/ui/screens/settings_screen.dart';
 import 'package:t5_plan/ui/screens/tasks_screen.dart';
 import 'package:t5_plan/ui/screens/today_screen.dart';
+import 'package:t5_plan/ui/shell/app_shell.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 
 void main() {
@@ -103,5 +104,15 @@ void main() {
 
   testWidgets('Settings screen mounts', (tester) async {
     await checkPage(tester, const SettingsScreen());
+  });
+
+  testWidgets('App status bar shows page and workflow progress', (tester) async {
+    await tester.pumpWidget(wrap(const AppStatusBar(pageLabel: '今日')));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(tester.takeException(), isNull);
+    expect(find.text('今日'), findsWidgets);
+    expect(find.textContaining('%'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 20));
   });
 }

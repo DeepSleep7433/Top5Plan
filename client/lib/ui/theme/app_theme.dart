@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
 class AppColors {
-  static const blue = Color(0xFF3A6FE8);
-  static const blueSoft = Color(0xFFE8EEFD);
+  static const blue = Color(0xFF0A84FF);
+  static const blueSoft = Color(0xFFEAF4FF);
   static const bg = Color(0xFFF3F4F6);
   static const surface = Color(0xFFFFFFFF);
   static const muted = Color(0xFF6B7280);

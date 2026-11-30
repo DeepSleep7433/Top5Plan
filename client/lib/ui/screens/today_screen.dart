@@ -6,6 +6,7 @@ import '../../core/models/domain.dart';
 import '../../core/providers.dart';
 import '../../core/workflow/workflow_step.dart';
 import '../theme/app_theme.dart';
+import '../theme/design_tokens.dart';
 import '../widgets/common.dart';
 import '../widgets/task_editor.dart';
 import '../widgets/task_picker.dart';
@@ -49,7 +50,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     return CustomScrollView(
       slivers: [
         SliverPadding(
-          padding: const EdgeInsets.fromLTRB(24, 22, 24, 0),
+          padding: const EdgeInsets.fromLTRB(24, 18, 24, 0),
           sliver: SliverToBoxAdapter(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -62,8 +63,8 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text('今日',
-                              style: Theme.of(context).textTheme.headlineLarge),
-                          const SizedBox(height: 4),
+                              style: Theme.of(context).textTheme.headlineMedium),
+                          const SizedBox(height: 2),
                           Text(
                             '${clock.now().month} 月 ${clock.now().day} 日 · ${clock.weekday(date)}',
                             style: Theme.of(context)
@@ -83,12 +84,6 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
                   busy: _adding,
                   onAdd: _addQuick,
                   onIssue: _quickIssue,
-                ),
-                const SizedBox(height: 14),
-                _MiniStats(
-                  seconds: seconds,
-                  completed: completed,
-                  onFocus: () => widget.onNavigate(4),
                 ),
                 const SizedBox(height: 14),
                 _WorkflowBar(
@@ -117,7 +112,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 24),
           sliver: SliverToBoxAdapter(
             child: LayoutBuilder(builder: (context, constraints) {
-              final wide = constraints.maxWidth >= 860;
+              final wide = constraints.maxWidth >= 920;
               final focusCard = _FocusCard(
                 date: date,
                 tasks: focusAsync.value ?? [],
@@ -160,11 +155,11 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
                 return Column(
                   children: [
                     focusCard,
-                    const SizedBox(height: 14),
+                    const SizedBox(height: AppSpacing.md),
                     dueCard,
-                    const SizedBox(height: 14),
+                    const SizedBox(height: AppSpacing.md),
                     side,
-                    const SizedBox(height: 24),
+                    const SizedBox(height: AppSpacing.xl),
                   ],
                 );
               }
@@ -173,9 +168,9 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
                 children: [
                   Expanded(
                     flex: 3,
-                    child: Column(children: [focusCard, const SizedBox(height: 14), dueCard]),
+                    child: Column(children: [focusCard, const SizedBox(height: AppSpacing.md), dueCard]),
                   ),
-                  const SizedBox(width: 16),
+                  const SizedBox(width: AppSpacing.md),
                   Expanded(flex: 2, child: side),
                 ],
               );
@@ -296,7 +291,7 @@ class _QuickAdd extends StatelessWidget {
           )
         ],
       ),
-      padding: const EdgeInsets.fromLTRB(14, 5, 7, 5),
+      padding: const EdgeInsets.fromLTRB(12, 2, 6, 2),
       child: Row(
         children: [
           const Icon(Icons.add_circle_outline, size: 20, color: AppColors.blue),
@@ -312,7 +307,7 @@ class _QuickAdd extends StatelessWidget {
                 border: InputBorder.none,
                 enabledBorder: InputBorder.none,
                 focusedBorder: InputBorder.none,
-                contentPadding: EdgeInsets.symmetric(vertical: 13),
+                contentPadding: EdgeInsets.symmetric(vertical: 10),
               ),
             ),
           ),
@@ -422,32 +417,41 @@ class _WorkflowBar extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           SizedBox(
-            height: 62,
+            height: 72,
             child: ReorderableListView.builder(
               scrollDirection: Axis.horizontal,
               buildDefaultDragHandles: false,
-              padding: EdgeInsets.zero,
+              clipBehavior: Clip.none,
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              proxyDecorator: (child, index, animation) => AnimatedBuilder(
+                animation: animation,
+                builder: (context, _) {
+                  final t = Curves.easeOutCubic.transform(animation.value);
+                  return Material(
+                    color: Colors.transparent,
+                    elevation: 8 * t,
+                    shadowColor: Colors.black.withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(AppRadius.lg),
+                    child: child,
+                  );
+                },
+              ),
               itemCount: steps.length,
               onReorder: onReorder,
               itemBuilder: (context, index) {
                 final step = steps[index];
-                return ReorderableDelayedDragStartListener(
+                return SizedBox(
                   key: ValueKey(step.id),
-                  index: index,
+                  width: 152,
                   child: Padding(
                     padding: const EdgeInsets.only(right: 8),
-                    child: SizedBox(
-                      width: 136,
-                      child: Tooltip(
-                        message: '长按拖动，点击进入',
-                        child: _FlowStep(
-                          icon: step.action.icon,
-                          label: step.title,
-                          value: _value(step),
-                          highlighted: _highlighted(step),
-                          onTap: _tap(step),
-                        ),
-                      ),
+                    child: _FlowStep(
+                      icon: step.action.icon,
+                      label: step.title,
+                      value: _value(step),
+                      highlighted: _highlighted(step),
+                      onTap: _tap(step),
+                      dragIndex: index,
                     ),
                   ),
                 );
@@ -494,6 +498,7 @@ class _FlowStep extends StatelessWidget {
     required this.value,
     required this.highlighted,
     required this.onTap,
+    this.dragIndex,
   });
 
   final IconData icon;
@@ -501,104 +506,85 @@ class _FlowStep extends StatelessWidget {
   final String value;
   final bool highlighted;
   final VoidCallback onTap;
+  final int? dragIndex;
 
   @override
   Widget build(BuildContext context) {
     final fg = highlighted ? AppColors.blue : AppColors.muted;
     return Material(
       color: highlighted ? AppColors.blueSoft.withValues(alpha: 0.65) : Colors.transparent,
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: BorderRadius.circular(AppRadius.lg),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
           decoration: BoxDecoration(
             border: Border.all(
               color: highlighted
                   ? AppColors.blue.withValues(alpha: 0.22)
                   : Theme.of(context).colorScheme.outlineVariant,
             ),
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(AppRadius.lg),
           ),
           child: Row(
-            mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 16, color: fg),
-              const SizedBox(width: 7),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
-                  Text(value,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 10.5, color: fg)),
-                ],
+              if (dragIndex != null)
+                ReorderableDragStartListener(
+                  index: dragIndex!,
+                  child: MouseRegion(
+                    cursor: SystemMouseCursors.grab,
+                    child: Container(
+                      width: 22,
+                      height: 48,
+                      decoration: BoxDecoration(
+                        border: Border(
+                          right: BorderSide(
+                            color: highlighted
+                                ? AppColors.blue.withValues(alpha: 0.18)
+                                : Theme.of(context).colorScheme.outlineVariant,
+                          ),
+                        ),
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.drag_indicator, size: 15, color: fg),
+                          Text('拖', style: TextStyle(fontSize: 8, color: fg)),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                  child: Row(
+                    children: [
+                      Icon(icon, size: 16, color: fg),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                    fontSize: 11.5, fontWeight: FontWeight.w600)),
+                            Text(value,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontSize: 10.5, color: fg)),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
-              const SizedBox(width: 3),
-              Icon(Icons.drag_indicator, size: 13, color: fg.withValues(alpha: 0.65)),
             ],
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _MiniStats extends StatelessWidget {
-  const _MiniStats({required this.seconds, required this.completed, required this.onFocus});
-  final int seconds;
-  final int completed;
-  final VoidCallback onFocus;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        _MiniStat(
-          icon: Icons.timer_outlined,
-          value: formatDuration(seconds),
-          label: '今日专注',
-          onTap: onFocus,
-        ),
-        const SizedBox(width: 10),
-        _MiniStat(
-          icon: Icons.check_circle_outline,
-          value: '$completed',
-          label: '今日完成',
-        ),
-      ],
-    );
-  }
-}
-
-class _MiniStat extends StatelessWidget {
-  const _MiniStat({required this.icon, required this.value, required this.label, this.onTap});
-  final IconData icon;
-  final String value;
-  final String label;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(10),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 16, color: AppColors.muted),
-            const SizedBox(width: 6),
-            Text(value, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-            const SizedBox(width: 4),
-            Text(label, style: const TextStyle(fontSize: 11.5, color: AppColors.muted)),
-          ],
         ),
       ),
     );
@@ -628,20 +614,53 @@ class _FocusCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SectionCard(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+      color: AppColors.blueSoft.withValues(alpha: 0.26),
+      padding: const EdgeInsets.fromLTRB(14, 11, 14, 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SectionTitle(
-            '今日重点',
-            subtitle: '从待办中选择最多 5 项，不自动占满',
-            trailing: TextButton.icon(
-              onPressed: tasks.length >= 5 ? null : onPick,
-              icon: const Icon(Icons.add, size: 17),
-              label: const Text('选择'),
-            ),
+          Row(
+            children: [
+              Container(
+                width: 28,
+                height: 28,
+                decoration: BoxDecoration(
+                  color: AppColors.blue.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                ),
+                child: const Icon(Icons.center_focus_strong_outlined,
+                    size: 18, color: AppColors.blue),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('今日重点',
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                            )),
+                    Text('今天最重要的内容，最多 5 项；不自动占满',
+                        style: Theme.of(context)
+                            .textTheme
+                            .bodySmall
+                            ?.copyWith(color: AppColors.muted)),
+                  ],
+                ),
+              ),
+              Text('${tasks.length} / 5',
+                  style: const TextStyle(
+                      fontSize: 11.5, fontWeight: FontWeight.w600, color: AppColors.blue)),
+              const SizedBox(width: 4),
+              TextButton.icon(
+                onPressed: tasks.length >= 5 ? null : onPick,
+                icon: const Icon(Icons.add, size: 16),
+                label: const Text('选择'),
+              ),
+            ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 6),
           if (loading)
             const Padding(
               padding: EdgeInsets.all(16),
@@ -652,7 +671,7 @@ class _FocusCard extends StatelessWidget {
               onTap: onPick,
               borderRadius: BorderRadius.circular(10),
               child: Container(
-                padding: const EdgeInsets.symmetric(vertical: 22),
+                padding: const EdgeInsets.symmetric(vertical: 16),
                 decoration: BoxDecoration(
                   color: AppColors.blueSoft.withValues(alpha: 0.55),
                   borderRadius: BorderRadius.circular(10),
@@ -684,13 +703,6 @@ class _FocusCard extends StatelessWidget {
                     onOpen: () => onOpen(tasks[i]),
                   ),
               ],
-            ),
-          if (tasks.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: Text('${tasks.length} / 5',
-                  textAlign: TextAlign.right,
-                  style: const TextStyle(fontSize: 11, color: AppColors.muted)),
             ),
         ],
       ),
@@ -739,13 +751,14 @@ class _FocusRow extends StatelessWidget {
             child: InkWell(
               onTap: onOpen,
               child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
+                padding: const EdgeInsets.symmetric(vertical: 7),
                 child: Text(
                   task.title,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 13.5,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
                     decoration: done ? TextDecoration.lineThrough : null,
                     color: done ? AppColors.muted : null,
                   ),

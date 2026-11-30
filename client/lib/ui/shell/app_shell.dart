@@ -5,7 +5,10 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/models/domain.dart';
 import '../../core/providers.dart';
+import '../../core/sync/sync_service.dart';
+import '../../core/workflow/workflow_step.dart';
 import '../../core/updates/update_service.dart';
 import '../../desktop/desktop_controller.dart';
 import '../screens/focus_screen.dart';
@@ -15,6 +18,7 @@ import '../screens/settings_screen.dart';
 import '../screens/tasks_screen.dart';
 import '../screens/today_screen.dart';
 import '../theme/app_theme.dart';
+import '../theme/design_tokens.dart';
 import '../widgets/common.dart';
 import '../widgets/task_editor.dart';
 
@@ -114,6 +118,9 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
           ),
         ],
       ),
+      bottomNavigationBar: AppStatusBar(
+        pageLabel: _desktopItems[_index].$3,
+      ),
     );
   }
 
@@ -181,14 +188,23 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
           ],
         ),
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _index.clamp(0, 3),
-        onDestinationSelected: _select,
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.today_outlined), selectedIcon: Icon(Icons.today), label: '今日'),
-          NavigationDestination(icon: Icon(Icons.checklist_outlined), selectedIcon: Icon(Icons.checklist), label: '待办'),
-          NavigationDestination(icon: Icon(Icons.inbox_outlined), selectedIcon: Icon(Icons.inbox), label: '问题箱'),
-          NavigationDestination(icon: Icon(Icons.auto_awesome_outlined), selectedIcon: Icon(Icons.auto_awesome), label: '复盘'),
+      bottomNavigationBar: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AppStatusBar(
+            pageLabel: _desktopItems[_index.clamp(0, 3)].$3,
+            compact: true,
+          ),
+          NavigationBar(
+            selectedIndex: _index.clamp(0, 3),
+            onDestinationSelected: _select,
+            destinations: const [
+              NavigationDestination(icon: Icon(Icons.today_outlined), selectedIcon: Icon(Icons.today), label: '今日'),
+              NavigationDestination(icon: Icon(Icons.checklist_outlined), selectedIcon: Icon(Icons.checklist), label: '待办'),
+              NavigationDestination(icon: Icon(Icons.inbox_outlined), selectedIcon: Icon(Icons.inbox), label: '问题箱'),
+              NavigationDestination(icon: Icon(Icons.auto_awesome_outlined), selectedIcon: Icon(Icons.auto_awesome), label: '复盘'),
+            ],
+          ),
         ],
       ),
     );
@@ -212,6 +228,10 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
             leading: const BackButton(),
           ),
           body: index == 4 ? const FocusScreen() : const SettingsScreen(),
+          bottomNavigationBar: AppStatusBar(
+            pageLabel: index == 4 ? '专注' : '设置',
+            compact: true,
+          ),
         ),
       ));
     }
@@ -232,22 +252,22 @@ class _DesktopSidebar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     return Container(
-      width: 208,
+      width: AppSizes.sidebarWidth,
       color: dark ? const Color(0xFF191C21) : const Color(0xFFF8F9FA),
       child: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(18, 20, 18, 18),
+              padding: const EdgeInsets.fromLTRB(14, 16, 14, 12),
               child: Row(
                 children: [
                   Container(
-                    width: 32,
-                    height: 32,
+                    width: 28,
+                    height: 28,
                     decoration: BoxDecoration(
                       color: AppColors.blue,
-                      borderRadius: BorderRadius.circular(9),
+                      borderRadius: BorderRadius.circular(AppRadius.md),
                     ),
                     alignment: Alignment.center,
                     child: const Text('T5',
@@ -258,8 +278,8 @@ class _DesktopSidebar extends ConsumerWidget {
                   const Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('T5', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
-                      Text('决策与待办', style: TextStyle(fontSize: 10.5, color: AppColors.muted)),
+                      Text('T5', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                      Text('决策与待办', style: TextStyle(fontSize: 10, color: AppColors.muted)),
                     ],
                   ),
                 ],
@@ -268,28 +288,41 @@ class _DesktopSidebar extends ConsumerWidget {
             for (var i = 0; i < items.length; i++)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-                child: Material(
-                  color: index == i
-                      ? (dark ? const Color(0xFF27334A) : AppColors.blueSoft)
-                      : Colors.transparent,
-                  borderRadius: BorderRadius.circular(9),
+                child: AnimatedContainer(
+                  duration: AppDurations.medium,
+                  curve: Curves.easeOutCubic,
+                  decoration: BoxDecoration(
+                    color: index == i
+                        ? (dark ? const Color(0xFF243044) : AppColors.blueSoft)
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    border: index == i
+                        ? Border.all(
+                            color: AppColors.blue.withValues(alpha: dark ? 0.35 : 0.18),
+                          )
+                        : null,
+                  ),
                   child: InkWell(
                     onTap: () => onSelect(i),
-                    borderRadius: BorderRadius.circular(9),
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    mouseCursor: SystemMouseCursors.click,
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.sm,
+                        vertical: 6,
+                      ),
                       child: Row(
                         children: [
                           Icon(
                             index == i ? items[i].$2 : items[i].$1,
-                            size: 18,
+                            size: 17,
                             color: index == i ? AppColors.blue : AppColors.muted,
                           ),
-                          const SizedBox(width: 10),
+                          const SizedBox(width: AppSpacing.sm),
                           Text(
                             items[i].$3,
                             style: TextStyle(
-                              fontSize: 13,
+                              fontSize: 12.5,
                               fontWeight: index == i ? FontWeight.w600 : FontWeight.w400,
                               color: index == i ? (dark ? Colors.white : AppColors.blue) : null,
                             ),
@@ -327,5 +360,137 @@ class _DesktopSidebar extends ConsumerWidget {
         ),
       ),
     );
+  }
+}
+
+class AppStatusBar extends ConsumerStatefulWidget {
+  const AppStatusBar({required this.pageLabel, this.compact = false});
+
+  final String pageLabel;
+  final bool compact;
+
+  @override
+  ConsumerState<AppStatusBar> createState() => AppStatusBarState();
+}
+
+class AppStatusBarState extends ConsumerState<AppStatusBar> {
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final clock = ref.watch(clockProvider);
+    final today = ref.watch(todayProvider);
+    final steps = ref.watch(workflowStepsProvider);
+    final focus = ref.watch(focusTasksProvider(today)).value ?? const [];
+    final due = ref.watch(todayDueProvider(today)).value ?? const [];
+    final issues = ref.watch(openIssueCountProvider).value ?? 0;
+    final review = ref.watch(dailyReviewProvider(today)).value;
+    final focusSeconds = ref.watch(todayFocusSecondsProvider).value ?? 0;
+    final completed = ref.watch(todayCompletedProvider).value ?? 0;
+    final snap = ref.watch(syncSnapshotProvider).value;
+    final progress = _workflowProgress(steps, focus.length, due.length, issues, review != null, focusSeconds);
+    final syncLabel = switch (snap?.phase) {
+      SyncPhase.pushing || SyncPhase.pulling || SyncPhase.bootstrap => '同步中',
+      SyncPhase.paused => '已暂停',
+      SyncPhase.error => '待重试',
+      SyncPhase.offline => '离线',
+      _ when (snap?.pending ?? 0) > 0 => '待上传',
+      _ => '已同步',
+    };
+    final syncColor = switch (snap?.phase) {
+      SyncPhase.error => AppColors.warning,
+      SyncPhase.offline || SyncPhase.paused => AppColors.muted,
+      SyncPhase.pushing || SyncPhase.pulling || SyncPhase.bootstrap => AppColors.blue,
+      _ when (snap?.pending ?? 0) > 0 => AppColors.warning,
+      _ => AppColors.success,
+    };
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      height: AppSizes.statusBarHeight,
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+      decoration: BoxDecoration(
+        color: dark ? const Color(0xFF191C21) : const Color(0xFFF8F9FA),
+        border: Border(top: BorderSide(color: Theme.of(context).colorScheme.outlineVariant)),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.circle, size: 6, color: syncColor),
+          const SizedBox(width: 6),
+          Text(widget.pageLabel,
+              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+          const SizedBox(width: 8),
+          Text(syncLabel, style: TextStyle(fontSize: 10.5, color: syncColor)),
+          if (!widget.compact) ...[
+            const SizedBox(width: 14),
+            Text('专注 ${formatDuration(focusSeconds)}',
+                style: const TextStyle(fontSize: 10.5, color: AppColors.muted)),
+            const SizedBox(width: 12),
+            Text('完成 $completed',
+                style: const TextStyle(fontSize: 10.5, color: AppColors.muted)),
+          ],
+          const Spacer(),
+          SizedBox(
+            width: widget.compact ? 92 : 160,
+            child: Row(
+              children: [
+                Expanded(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(3),
+                    child: LinearProgressIndicator(
+                      value: progress,
+                      minHeight: 3,
+                      backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Text('${(progress * 100).round()}%',
+                    style: const TextStyle(fontSize: 10, color: AppColors.muted)),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          Text(clock.formatTime(clock.now()),
+              style: const TextStyle(fontSize: 10.5, color: AppColors.muted)),
+        ],
+      ),
+    );
+  }
+
+  double _workflowProgress(
+    List<WorkflowStepConfig> steps,
+    int focusCount,
+    int dueCount,
+    int openIssues,
+    bool reviewDone,
+    int focusSeconds,
+  ) {
+    if (steps.isEmpty) return 0;
+    var total = 0.0;
+    for (final step in steps) {
+      total += switch (step.action) {
+        WorkflowAction.inbox => openIssues == 0 ? 1.0 : 0.0,
+        WorkflowAction.focus => (focusCount / 5).clamp(0.0, 1.0),
+        WorkflowAction.tasks => dueCount == 0 ? 1.0 : 0.0,
+        WorkflowAction.review => reviewDone ? 1.0 : 0.0,
+        WorkflowAction.focusTimer => (focusSeconds / 1500).clamp(0.0, 1.0),
+        WorkflowAction.today => 1.0,
+      };
+    }
+    return total / steps.length;
   }
 }
