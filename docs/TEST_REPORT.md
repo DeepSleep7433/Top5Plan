@@ -140,7 +140,7 @@ flutter test test/real_server_sync_test.dart
 | 设备鉴权 | 通过 | `GET /api/v1/devices` 返回设备列表 |
 | 同步接口鉴权 | 通过 | `POST /api/v1/sync/push` 空操作返回 `{"results":[]}` |
 | 设置接口 | 通过 | `GET /api/v1/settings` 返回时区与设置 JSON |
-| Gitea 自动部署 | 通过 | `main` 推送 `9e15b4f` 后 timer 自动构建、迁移、healthy，`state.json` 记录该提交 |
+| Gitea 自动部署 | 通过 | `main` 推送 `3095192` 后 timer 自动构建、迁移、healthy，`state.json` 记录该提交 |
 | Windows v1.1.0 构建与安装 | 通过 | 静默安装 exit 0、启动存活 8 秒、卸载 exit 0、目录清理；FileVersion `1.1.0+2` |
 | Android v1.1.0 构建 | 通过（测试签名） | 72.9MB，versionCode 2，v2 签名 Valid，minSdk 26/targetSdk 36 |
 | 公网 Windows 安装包 | 通过 | 下载 13,451,438 字节，SHA-256 与公告一致 |

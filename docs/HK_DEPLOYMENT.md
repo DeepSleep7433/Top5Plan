@@ -102,8 +102,11 @@ Gitea origin/main
 
 ```bash
 cd /opt/t5/app
-./deploy/scripts/install-autodeploy.sh
+bash deploy/scripts/install-autodeploy.sh
 ```
+
+systemd 使用 `/bin/bash` 调用脚本，不依赖 Git 检出文件的可执行位；脚本在 Git
+索引中也已标记为 `100755`。修改 unit 后必须 `systemctl daemon-reload`。
 
 查看状态：
 

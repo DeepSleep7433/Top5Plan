@@ -4,10 +4,10 @@
 
 ## HK 生产部署（2026-11-30 实测）
 
-- 服务端已在 HK 服务器以 Docker Compose 运行，提交 `9e15b4f612cd62a1cf0518fcb2c6a2b5e6f7123d`，版本 `1.1.0`，`/readyz` 返回 `database=ok/migrations=current/status=ready`。
+- 服务端已在 HK 服务器以 Docker Compose 运行，提交 `3095192c79fa7a312e6e23691a70382f9eded8a6`，版本 `1.1.0`，`/readyz` 返回 `database=ok/migrations=current/status=ready`。
 - 公网客户端地址为 `https://hmsmiyu.com/t5`；修复了原 Caddy `handle_path /t5/api/*` 错误剥离成 `/v1/...` 导致客户端 404 的问题。
 - 生产 API 已用一次性 6 位码实测：配对成功、设备列表鉴权成功、`/sync/push` 空操作返回 `{"results":[]}`、设置读取成功；测试设备随后已撤销。
-- 自动部署已部署为 `t5-autodeploy.timer`，每 2 分钟从私有 Gitea `main` 拉取、备份数据库、构建、健康检查、失败回滚；已在真实推送 `9e15b4f` 上自动触发并成功。
+- 自动部署已部署为 `t5-autodeploy.timer`，每 2 分钟从私有 Gitea `main` 拉取、备份数据库、构建、健康检查、失败回滚；已在真实推送 `3095192` 上自动触发并成功。
 - Windows v1.1.0 安装包已构建并在隔离目录静默安装、启动、卸载验证；文件版本 `1.1.0+2`。
 - Android v1.1.0 APK 已构建，`versionCode=2`、`versionName=1.1.0`、minSdk 26、targetSdk 36，v2 签名校验通过；真机安装仍未执行。
 - Windows/Android 更新公告已发布到生产 API，1.0.0 客户端检查返回 `update_available=true`，1.1.0 返回 false；下载地址与 SHA-256 可从公网访问并已复核。
