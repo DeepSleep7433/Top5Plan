@@ -5,7 +5,7 @@ Wants=network-online.target
 
 [Service]
 Type=oneshot
-ExecStart=/opt/t5/app/deploy/scripts/auto-deploy.sh
+ExecStart=/bin/bash /opt/t5/app/deploy/scripts/auto-deploy.sh
 User=root
 Nice=10
 TimeoutStartSec=15min
