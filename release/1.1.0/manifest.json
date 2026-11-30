@@ -1,0 +1,57 @@
+{
+  "product": "T5 决策与待办",
+  "version": "1.1.0",
+  "build_number": 2,
+  "release_date": "2026-11-30",
+  "status": "engineering-delivery-with-documented-blockers",
+  "production": {
+    "client_base_url": "https://hmsmiyu.com/t5",
+    "healthcheck": "https://hmsmiyu.com/t5/readyz",
+    "download_page": "https://hmsmiyu.com/t5/dl/",
+    "auto_deploy": "Gitea main -> HK t5-autodeploy.timer every 2 minutes",
+    "server_version": "1.1.0"
+  },
+  "artifacts": {
+    "windows_exe_installer": "windows/t5-setup-1.1.0-x64.exe",
+    "windows_portable": "windows/t5-windows-release-portable.zip",
+    "android_apk": "android/t5-plan-android-release-test.apk",
+    "server_linux_amd64": "server/t5d-linux-amd64",
+    "server_windows_amd64": "server/t5d-windows-amd64.exe",
+    "source": "source/t5-source-1.1.0.zip",
+    "deployment": "deploy/t5-deploy-1.1.0.tar.gz"
+  },
+  "checksums": "SHA256SUMS.txt",
+  "signing": {
+    "windows_msix": "not-included-in-1.1.0",
+    "android_apk": "test-keystore",
+    "windows_exe_installer": "unsigned-test-build"
+  },
+  "update_announcement": {
+    "client_endpoint": "/t5/api/v1/app-updates/latest",
+    "windows_download": "https://hmsmiyu.com/t5/dl/1.1.0/t5-setup-1.1.0-x64.exe",
+    "android_download": "https://hmsmiyu.com/t5/dl/1.1.0/t5-plan-android-release-test.apk",
+    "windows_sha256": "e766bdf885311f0208cb53bd01a61b5b3c0f8a664785d12f9a2cfec33db26646",
+    "android_sha256": "cc1da697038ebb9be4cb8d0b4649bfa29f50141498fefc36fdd80abfec4dfdff",
+    "client_check": "manual + startup/resume + every 6 hours",
+    "auto_install": false,
+    "android_install": "HTTPS download -> SHA-256 verification -> FileProvider -> system installer"
+  },
+  "verified": [
+    "public HK API route and /readyz",
+    "six-digit pairing and device auth over production HTTPS",
+    "sync push endpoint auth and empty operation response",
+    "Gitea push -> automatic server deploy and health check",
+    "Windows v1.1.0 silent install, launch and uninstall",
+    "Android v1.1.0 build with v2 signature and versionCode 2",
+    "public Windows installer download with matching SHA-256",
+    "1.0.0 clients receive update_available=true; 1.1.0 receives false"
+  ],
+  "known_blockers": [
+    "Windows and Android use test signing; production code signing is still required",
+    "Android real-device install/update/background scheduling not executed",
+    "real AI model call: no production credentials",
+    "MSIX test certificate trust remains blocked on the current workstation",
+    "auto-deploy health-failure rollback path not exercised in production",
+    "60Hz scroll, screen reader, DPI 100/150/200, Windows 10: not executed"
+  ]
+}
