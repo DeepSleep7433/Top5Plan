@@ -402,6 +402,7 @@ class AppStatusBarState extends ConsumerState<AppStatusBar> {
     final focusSeconds = ref.watch(todayFocusSecondsProvider).value ?? 0;
     final completed = ref.watch(todayCompletedProvider).value ?? 0;
     final snap = ref.watch(syncSnapshotProvider).value;
+    final gamification = ref.watch(gamificationProvider);
     final progress = _workflowProgress(steps, focus.length, due.length, issues, review != null, focusSeconds);
     final syncLabel = switch (snap?.phase) {
       SyncPhase.pushing || SyncPhase.pulling || SyncPhase.bootstrap => '同步中',
@@ -436,11 +437,23 @@ class AppStatusBarState extends ConsumerState<AppStatusBar> {
           Text(syncLabel, style: TextStyle(fontSize: 10.5, color: syncColor)),
           if (!widget.compact) ...[
             const SizedBox(width: 14),
+            Text('重点 ${focus.length}/5',
+                style: const TextStyle(fontSize: 10.5, color: AppColors.muted)),
+            const SizedBox(width: 10),
+            Text('到期 ${due.length}',
+                style: const TextStyle(fontSize: 10.5, color: AppColors.muted)),
+            const SizedBox(width: 10),
+            Text('问题 $issues',
+                style: const TextStyle(fontSize: 10.5, color: AppColors.muted)),
+            const SizedBox(width: 10),
             Text('专注 ${formatDuration(focusSeconds)}',
                 style: const TextStyle(fontSize: 10.5, color: AppColors.muted)),
-            const SizedBox(width: 12),
+            const SizedBox(width: 10),
             Text('完成 $completed',
                 style: const TextStyle(fontSize: 10.5, color: AppColors.muted)),
+            const SizedBox(width: 10),
+            Text('积分 ${gamification.points}',
+                style: const TextStyle(fontSize: 10.5, color: AppColors.warning)),
           ],
           const Spacer(),
           SizedBox(

@@ -28,6 +28,11 @@ class AppPreferences {
   static const _kDeviceId = 'device_id';
   static const _kToken = 'device_token';
   static const _kWorkflowSteps = 'workflow_steps';
+  static const _kGamificationPoints = 'gamification_points';
+  static const _kGamificationCounters = 'gamification_counters';
+  static const _kGamificationUnlocked = 'gamification_unlocked';
+  static const _kGamificationSound = 'gamification_sound';
+  static const _kOcrEndpoint = 'ocr_endpoint';
 
   static Future<AppPreferences> load() async {
     final prefs = await SharedPreferences.getInstance();
@@ -82,6 +87,44 @@ class AppPreferences {
   set workflowSteps(List<WorkflowStepConfig> steps) {
     _prefs.setString(_kWorkflowSteps, jsonEncode([for (final s in steps) s.toJson()]));
   }
+
+  int get gamificationPoints => _prefs.getInt(_kGamificationPoints) ?? 0;
+
+  set gamificationPoints(int value) => _prefs.setInt(_kGamificationPoints, value);
+
+  Map<String, int> get gamificationCounters {
+    final raw = _prefs.getString(_kGamificationCounters);
+    if (raw == null || raw.isEmpty) return {};
+    try {
+      final map = jsonDecode(raw) as Map<String, dynamic>;
+      return {
+        for (final e in map.entries)
+          if (e.value is num) e.key: (e.value as num).toInt(),
+      };
+    } catch (_) {
+      return {};
+    }
+  }
+
+  set gamificationCounters(Map<String, int> value) =>
+      _prefs.setString(_kGamificationCounters, jsonEncode(value));
+
+  Set<String> get gamificationUnlocked {
+    final raw = _prefs.getStringList(_kGamificationUnlocked);
+    return raw?.toSet() ?? {};
+  }
+
+  set gamificationUnlocked(Set<String> value) =>
+      _prefs.setStringList(_kGamificationUnlocked, value.toList());
+
+  bool get gamificationSoundEnabled => _prefs.getBool(_kGamificationSound) ?? true;
+
+  set gamificationSoundEnabled(bool value) =>
+      _prefs.setBool(_kGamificationSound, value);
+
+  String get ocrEndpoint => _prefs.getString(_kOcrEndpoint) ?? '';
+
+  set ocrEndpoint(String value) => _prefs.setString(_kOcrEndpoint, value.trim());
   set timezone(String v) => _prefs.setString(_kTimezone, v);
 
   int get focusMinutes => _prefs.getInt(_kFocusMinutes) ?? 25;

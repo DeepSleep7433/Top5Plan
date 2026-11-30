@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/db/database.dart';
+import '../../core/gamification/gamification.dart';
 import '../../core/models/domain.dart';
 import '../../core/providers.dart';
 import '../../core/workflow/workflow_step.dart';
@@ -213,6 +214,13 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
   Future<void> _addFocus(String date, Task task) async {
     try {
       await ref.read(taskRepositoryProvider).addFocusTask(date, task.id);
+      final unlocked = await ref
+          .read(gamificationProvider.notifier)
+          .record(GamificationEventType.focusAdded,
+              businessDate: date, entityId: task.id);
+      if (unlocked != null && mounted) {
+        await showTopNotice(context, '成就解锁：${unlocked.title}  +${unlocked.bonusPoints} 积分');
+      }
     } on StateError catch (e) {
       if (mounted) {
         await showNotice(context, e.message == 'today_focus_limit' ? '今日重点最多 5 项' : e.toString());
@@ -534,8 +542,8 @@ class _FlowStep extends StatelessWidget {
                   child: MouseRegion(
                     cursor: SystemMouseCursors.grab,
                     child: Container(
-                      width: 22,
-                      height: 48,
+                      width: 18,
+                      height: 46,
                       decoration: BoxDecoration(
                         border: Border(
                           right: BorderSide(
@@ -548,8 +556,7 @@ class _FlowStep extends StatelessWidget {
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(Icons.drag_indicator, size: 15, color: fg),
-                          Text('拖', style: TextStyle(fontSize: 8, color: fg)),
+                          Icon(Icons.drag_indicator, size: 14, color: fg),
                         ],
                       ),
                     ),

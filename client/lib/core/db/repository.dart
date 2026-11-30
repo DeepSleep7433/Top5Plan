@@ -348,6 +348,20 @@ class TaskRepository {
     onMutation?.call();
   }
 
+  Future<void> unarchiveTasks(List<String> ids) async {
+    final now = _now();
+    await db.transaction(() async {
+      for (final id in ids) {
+        final task = await getTask(id);
+        if (task == null) continue;
+        final c = task.copyWith(archived: false, updatedAt: now);
+        await db.into(db.tasks).insertOnConflictUpdate(c);
+        await _enqueueEntity('task', id, taskToJson(c));
+      }
+    });
+    onMutation?.call();
+  }
+
   Future<void> deleteTaskGroup(String id) async {
     final now = _now();
     await db.transaction(() async {

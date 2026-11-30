@@ -29,14 +29,14 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(24, 22, 24, 10),
+          padding: const EdgeInsets.fromLTRB(24, 18, 24, 8),
           child: Row(
             children: [
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('专注', style: Theme.of(context).textTheme.headlineLarge),
+                    Text('专注', style: Theme.of(context).textTheme.headlineMedium),
                     const SizedBox(height: 3),
                     Text('记录实际专注时间；休息与暂停不计入',
                         style: Theme.of(context)
@@ -72,7 +72,7 @@ class _TimerPane extends ConsumerWidget {
     final local = ref.watch(localFocusProvider);
     final big = MediaQuery.sizeOf(context).width > 800;
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+      padding: const EdgeInsets.fromLTRB(24, 6, 24, 20),
       child: big
           ? Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -85,7 +85,7 @@ class _TimerPane extends ConsumerWidget {
           : Column(
               children: [
                 _LocalTimerCard(state: local),
-                const SizedBox(height: 14),
+                const SizedBox(height: 10),
                 const _SharedFocusCard(),
               ],
             ),
@@ -112,7 +112,7 @@ class _LocalTimerCardState extends ConsumerState<_LocalTimerCard> {
     final progress = s.progress;
     final size = math.min(MediaQuery.sizeOf(context).width * 0.56, 280.0);
     return SectionCard(
-      padding: const EdgeInsets.all(22),
+      padding: const EdgeInsets.all(16),
       child: Column(
         children: [
           Row(
@@ -127,7 +127,7 @@ class _LocalTimerCardState extends ConsumerState<_LocalTimerCard> {
                 ),
             ],
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 10),
           SizedBox(
             width: size,
             height: size,
@@ -167,7 +167,7 @@ class _LocalTimerCardState extends ConsumerState<_LocalTimerCard> {
               ],
             ),
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 10),
           if (!s.active && !s.finished)
             Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -295,7 +295,7 @@ class _SharedFocusCardState extends ConsumerState<_SharedFocusCard> {
               ),
             ],
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 10),
           if (!active) ...[
             const Text('没有正在进行的共享计时。',
                 style: TextStyle(fontSize: 12.5, color: AppColors.muted)),
@@ -583,7 +583,7 @@ class _FocusStatsPaneState extends ConsumerState<FocusStatsPane> {
   @override
   Widget build(BuildContext context) {
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+      padding: const EdgeInsets.fromLTRB(24, 6, 24, 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -603,7 +603,7 @@ class _FocusStatsPaneState extends ConsumerState<FocusStatsPane> {
                 ),
             ],
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 10),
           FutureBuilder<List<Map<String, Object?>>>(
             future: _future,
             builder: (context, snapshot) {
@@ -620,7 +620,7 @@ class _FocusStatsPaneState extends ConsumerState<FocusStatsPane> {
                     const SizedBox(height: 15),
                     Text('${total ~/ 3600}h ${(total % 3600) ~/ 60}m',
                         style: const TextStyle(fontSize: 31, fontWeight: FontWeight.w700)),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 10),
                     if (rows.isEmpty)
                       const Text('这个区间还没有专注记录',
                           style: TextStyle(fontSize: 12, color: AppColors.muted))
@@ -668,7 +668,7 @@ class _FocusStatsPaneState extends ConsumerState<FocusStatsPane> {
               );
             },
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 10),
           FutureBuilder<List<Map<String, Object?>>>(
             future: _taskFuture,
             builder: (context, snapshot) {

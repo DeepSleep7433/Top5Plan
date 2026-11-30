@@ -1,0 +1,59 @@
+{
+  "product": "T5 决策与待办",
+  "version": "1.6.0",
+  "build_number": 8,
+  "release_date": "2026-11-30",
+  "status": "engineering-delivery-with-documented-blockers",
+  "production": {
+    "client_base_url": "https://hmsmiyu.com/t5",
+    "healthcheck": "https://hmsmiyu.com/t5/readyz",
+    "download_page": "https://t5plan.com/download/",
+    "server_version": "1.5.0",
+    "auto_deploy": "Gitea main -> HK t5-autodeploy.timer every 2 minutes"
+  },
+  "artifacts": {
+    "windows_exe_installer": "windows/t5-setup-1.6.0-x64.exe",
+    "windows_portable": "windows/t5-windows-release-portable.zip",
+    "android_apk": "android/t5-plan-android-release-test.apk"
+  },
+  "checksums": "SHA256SUMS.txt",
+  "signing": {
+    "windows_exe_installer": "unsigned-test-build",
+    "android_apk": "test-keystore",
+    "windows_msix": "not-included-in-1.6.0"
+  },
+  "update_announcement": {
+    "client_endpoint": "/t5/api/v1/app-updates/latest",
+    "windows_download": "https://hmsmiyu.com/t5/dl/1.6.0/t5-setup-1.6.0-x64.exe",
+    "android_download": "https://hmsmiyu.com/t5/dl/1.6.0/t5-plan-android-release-test.apk",
+    "windows_sha256": "9e2261115503324a3447c2be5d9f39afa2ba4a03cb427ddb0e9dad08ce5f08fa",
+    "android_sha256": "805391ed990e08a6fc54f2ab362abfd518ef85cdf837720e467cd944fb4d5591",
+    "client_check": "manual + startup/resume + every 6 hours",
+    "auto_install": false,
+    "android_install": "HTTPS download -> SHA-256 verification -> FileProvider -> system installer"
+  },
+  "features": [
+    "task row hover actions with top undo notices",
+    "OCR service interface and HTTP sidecar adapter",
+    "global bottom status bar with more workflow metrics",
+    "workflow drag handle moved left and simplified",
+    "compact style pass across remaining screens",
+    "local points, achievements and original mission-complete cue"
+  ],
+  "verified": [
+    "flutter test --no-pub: 30 tests passed",
+    "gamification points/achievement test passed",
+    "OCR HTTP adapter test passed",
+    "Windows 1.6.0+8 covered install and launch",
+    "sound asset bundled with Windows release",
+    "Android APK v2 signature and versionCode 8"
+  ],
+  "known_blockers": [
+    "OCR requires a configured sidecar endpoint; local OCR engine not bundled",
+    "points are local-only and not yet synced across devices",
+    "audio cue is original synthesized audio, not a game asset",
+    "Windows and Android use test signing",
+    "Android real-device install/update/background scheduling not executed",
+    "real AI availability depends on the CommandCode key"
+  ]
+}

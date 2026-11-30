@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../gamification/gamification.dart';
 import '../providers.dart';
 
 class LocalFocusState {
@@ -115,6 +116,11 @@ class LocalFocusNotifier extends Notifier<LocalFocusState> {
             endedAt: end,
             focusedDurationSeconds: elapsed,
           );
+      if (completed) {
+        unawaited(ref
+            .read(gamificationProvider.notifier)
+            .record(GamificationEventType.focusCompleted, entityId: state.taskId));
+      }
     }
     state = LocalFocusState(
       targetSeconds: state.targetSeconds,

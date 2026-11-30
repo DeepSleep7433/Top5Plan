@@ -1,0 +1,93 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:http/http.dart' as http;
+import 'package:path/path.dart' as p;
+
+class OcrResult {
+  const OcrResult({required this.text, this.sourceName, this.provider});
+
+  final String text;
+  final String? sourceName;
+  final String? provider;
+}
+
+class OcrException implements Exception {
+  OcrException(this.message);
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
+/// Stable attachment point for OCR engines.
+///
+/// The app only depends on this interface. A future local engine (Windows OCR,
+/// Android ML Kit, Tesseract) or a remote OCR service can be injected without
+/// changing task, issue, review or sync code.
+abstract interface class OcrService {
+  bool get available;
+  String get description;
+
+  /// Recognize text from an image path. Implementations must never mutate
+  /// T5 business data; callers decide whether to turn text into an issue/task.
+  Future<OcrResult> recognizeImage(String path);
+}
+
+class UnavailableOcrService implements OcrService {
+  const UnavailableOcrService([this.description = 'OCR 引擎尚未配置']);
+
+  @override
+  final String description;
+
+  @override
+  bool get available => false;
+
+  @override
+  Future<OcrResult> recognizeImage(String path) async {
+    throw OcrException(description);
+  }
+}
+
+/// Minimal HTTP adapter for a future OCR sidecar.
+///
+/// Request:  POST <endpoint> {"image_base64": "...", "filename": "..."}
+/// Response: {"text": "...", "provider": "optional"}
+class HttpOcrService implements OcrService {
+  HttpOcrService(this.endpoint, {http.Client? client}) : _client = client ?? http.Client();
+
+  final String endpoint;
+  final http.Client _client;
+
+  @override
+  bool get available => endpoint.trim().isNotEmpty;
+
+  @override
+  String get description => available ? '远程 OCR：$endpoint' : 'OCR 接口地址未配置';
+
+  @override
+  Future<OcrResult> recognizeImage(String path) async {
+    if (!available) throw OcrException('OCR 接口地址未配置');
+    final bytes = await File(path).readAsBytes();
+    final response = await _client.post(
+      Uri.parse(endpoint),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({
+        'image_base64': base64Encode(bytes),
+        'filename': p.basename(path),
+      }),
+    );
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw OcrException('OCR 服务返回 HTTP ${response.statusCode}');
+    }
+    final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+    if (decoded is! Map || decoded['text'] is! String) {
+      throw OcrException('OCR 服务响应缺少 text 字段');
+    }
+    return OcrResult(
+      text: (decoded['text'] as String).trim(),
+      sourceName: p.basename(path),
+      provider: decoded['provider']?.toString(),
+    );
+  }
+}

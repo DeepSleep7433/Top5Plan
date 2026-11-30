@@ -9,6 +9,7 @@ import '../../core/db/database.dart';
 import '../../core/models/domain.dart';
 import '../../core/providers.dart';
 import '../theme/app_theme.dart';
+import '../theme/design_tokens.dart';
 import '../widgets/common.dart';
 import '../widgets/task_editor.dart';
 import '../widgets/task_picker.dart';
@@ -136,7 +137,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
 
   Widget _header(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 22, 24, 10),
+      padding: const EdgeInsets.fromLTRB(24, 18, 24, 8),
       child: Row(
         children: [
           Expanded(
@@ -144,7 +145,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(_trash ? '回收站' : '待办',
-                    style: Theme.of(context).textTheme.headlineLarge),
+                    style: Theme.of(context).textTheme.headlineMedium),
                 const SizedBox(height: 3),
                 Text(
                   _trash ? '删除的任务保留在原处，可恢复' : '列表、看板、日历共享同一批任务',
@@ -168,7 +169,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
   Widget _toolbar(BuildContext context) {
     final lists = ref.watch(listsProvider).value ?? [];
     return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 4, 24, 10),
+      padding: const EdgeInsets.fromLTRB(24, 2, 24, 8),
       child: Wrap(
         spacing: 10,
         runSpacing: 8,
@@ -430,7 +431,7 @@ class _ListView extends ConsumerWidget {
             return false;
           },
           child: ListView.builder(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+            padding: const EdgeInsets.fromLTRB(16, 2, 16, 20),
             itemCount: tasks.length,
             itemBuilder: (context, i) {
               final t = tasks[i];
@@ -454,7 +455,7 @@ class _ListView extends ConsumerWidget {
   }
 }
 
-class _TaskRow extends StatelessWidget {
+class _TaskRow extends StatefulWidget {
   const _TaskRow({
     required this.task,
     required this.selected,
@@ -479,97 +480,174 @@ class _TaskRow extends StatelessWidget {
   final VoidCallback onRestore;
 
   @override
+  State<_TaskRow> createState() => _TaskRowState();
+}
+
+class _TaskRowState extends State<_TaskRow> {
+  bool _hovered = false;
+
+  Future<void> _delete() async {
+    final container = ProviderScope.containerOf(context);
+    final repo = container.read(taskRepositoryProvider);
+    await repo.deleteTaskGroup(widget.task.id);
+    if (!mounted) return;
+    showTopNotice(
+      context,
+      '已移到回收站：${widget.task.title}',
+      actionLabel: '撤销',
+      onAction: () {
+        repo.restoreTaskGroup(widget.task.id);
+      },
+    );
+  }
+
+  Future<void> _archive() async {
+    final container = ProviderScope.containerOf(context);
+    final repo = container.read(taskRepositoryProvider);
+    await repo.archiveTasks([widget.task.id]);
+    if (!mounted) return;
+    showTopNotice(
+      context,
+      '已归档：${widget.task.title}',
+      actionLabel: '撤销',
+      onAction: () {
+        repo.unarchiveTasks([widget.task.id]);
+      },
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final task = widget.task;
     final status = TaskStatus.fromValue(task.status);
     final done = status == TaskStatus.done;
-    return Material(
-      color: selected ? AppColors.blueSoft.withValues(alpha: 0.65) : Colors.transparent,
-      borderRadius: BorderRadius.circular(9),
-      child: InkWell(
-        onTap: selectionMode ? onToggle : onDetail,
-        onDoubleTap: onOpen,
-        borderRadius: BorderRadius.circular(9),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-          child: Row(
-            children: [
-              if (selectionMode)
-                Checkbox(
-                  value: checked,
-                  onChanged: (_) => onToggle(),
-                  visualDensity: VisualDensity.compact,
-                )
-              else if (!trash)
-                TaskCheck(done: done, onChanged: (_) => onCompleted())
-              else
-                const SizedBox(width: 30),
-              PriorityDot(TaskPriority.fromValue(task.priority)),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      task.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 13.5,
-                        decoration: done ? TextDecoration.lineThrough : null,
-                        color: done ? AppColors.muted : null,
-                      ),
-                    ),
-                    if (task.dueDate != null || task.recurrence != null || task.notes.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 2),
-                        child: Text(
-                          [
-                            if (task.dueDate != null)
-                              '${friendlyDate(task.dueDate)}${task.dueTime == null ? '' : ' ${task.dueTime}'}',
-                            if (task.recurrence != null) _recurrenceLabel(task.recurrence),
-                            if (task.notes.isNotEmpty) task.notes.replaceAll('\n', ' '),
-                          ].join(' · '),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 11, color: AppColors.muted),
+    final selected = widget.selected;
+    final hover = _hovered && !widget.selectionMode && !widget.trash;
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: AnimatedContainer(
+        duration: AppDurations.fast,
+        curve: Curves.easeOut,
+        decoration: BoxDecoration(
+          color: selected
+              ? AppColors.blueSoft.withValues(alpha: 0.65)
+              : hover
+                  ? Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.45)
+                  : Colors.transparent,
+          borderRadius: BorderRadius.circular(AppRadius.md),
+        ),
+        child: InkWell(
+          onTap: widget.selectionMode ? widget.onToggle : widget.onDetail,
+          onDoubleTap: widget.onOpen,
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+            child: Row(
+              children: [
+                if (widget.selectionMode)
+                  Checkbox(
+                    value: widget.checked,
+                    onChanged: (_) => widget.onToggle(),
+                    visualDensity: VisualDensity.compact,
+                  )
+                else if (!widget.trash)
+                  TaskCheck(done: done, onChanged: (_) => widget.onCompleted())
+                else
+                  const SizedBox(width: 30),
+                PriorityDot(TaskPriority.fromValue(task.priority)),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        task.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
+                          decoration: done ? TextDecoration.lineThrough : null,
+                          color: done ? AppColors.muted : null,
                         ),
                       ),
-                  ],
+                      if (task.dueDate != null ||
+                          task.recurrence != null ||
+                          task.notes.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 1),
+                          child: Text(
+                            [
+                              if (task.dueDate != null)
+                                '${friendlyDate(task.dueDate)}${task.dueTime == null ? '' : ' ${task.dueTime}'}',
+                              if (task.recurrence != null) _recurrenceLabel(task.recurrence),
+                              if (task.notes.isNotEmpty) task.notes.replaceAll('\n', ' '),
+                            ].join(' · '),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 10.5, color: AppColors.muted),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
-              ),
-              if (status == TaskStatus.doing)
-                const StatusPill(label: '进行中', color: AppColors.blue),
-              if (trash)
-                TextButton(onPressed: onRestore, child: const Text('恢复'))
-              else
-                PopupMenuButton<String>(
-                  icon: const Icon(Icons.more_horiz, size: 18),
-                  onSelected: (value) async {
-                    if (value == 'edit') onOpen();
-                    if (value == 'complete') onCompleted();
-                    if (value == 'doing') {
-                      await refSetStatus(context, task, TaskStatus.doing);
-                    }
-                    if (value == 'archive') {
-                      // ignore: use_build_context_synchronously
-                      final ref = ProviderScope.containerOf(context);
-                      await ref.read(taskRepositoryProvider).archiveTasks([task.id]);
-                    }
-                    if (value == 'delete') {
-                      final ref = ProviderScope.containerOf(context);
-                      await ref.read(taskRepositoryProvider).deleteTaskGroup(task.id);
-                    }
-                  },
-                  itemBuilder: (context) => [
-                    const PopupMenuItem(value: 'edit', child: Text('编辑')),
-                    if (!done) const PopupMenuItem(value: 'complete', child: Text('完成')),
-                    if (status == TaskStatus.todo)
-                      const PopupMenuItem(value: 'doing', child: Text('标记进行中')),
-                    const PopupMenuItem(value: 'archive', child: Text('归档')),
-                    const PopupMenuItem(value: 'delete', child: Text('移到回收站')),
-                  ],
-                ),
-            ],
+                if (status == TaskStatus.doing)
+                  const StatusPill(label: '进行中', color: AppColors.blue),
+                if (widget.trash)
+                  TextButton(onPressed: widget.onRestore, child: const Text('恢复'))
+                else if (widget.selectionMode)
+                  const SizedBox(width: 4)
+                else
+                  SizedBox(
+                    width: 86,
+                    child: AnimatedOpacity(
+                      opacity: hover ? 1 : 0,
+                      duration: AppDurations.fast,
+                      child: IgnorePointer(
+                        ignoring: !hover,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            _RowIconButton(
+                              icon: Icons.delete_outline,
+                              tooltip: '移到回收站',
+                              color: AppColors.danger,
+                              onPressed: _delete,
+                            ),
+                            _RowIconButton(
+                              icon: Icons.archive_outlined,
+                              tooltip: '归档',
+                              onPressed: _archive,
+                            ),
+                            PopupMenuButton<String>(
+                              tooltip: '更多操作',
+                              padding: EdgeInsets.zero,
+                              icon: const Icon(Icons.more_horiz, size: 18),
+                              onSelected: (value) async {
+                                if (value == 'edit') widget.onOpen();
+                                if (value == 'complete') widget.onCompleted();
+                                if (value == 'doing') {
+                                  final container = ProviderScope.containerOf(context);
+                                  await container
+                                      .read(taskRepositoryProvider)
+                                      .setTaskStatus(task.id, TaskStatus.doing);
+                                }
+                              },
+                              itemBuilder: (context) => [
+                                const PopupMenuItem(value: 'edit', child: Text('编辑')),
+                                if (!done) const PopupMenuItem(value: 'complete', child: Text('完成')),
+                                if (status == TaskStatus.todo)
+                                  const PopupMenuItem(value: 'doing', child: Text('标记进行中')),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
       ),
@@ -582,10 +660,31 @@ class _TaskRow extends StatelessWidget {
         'monthly' => '每月',
         _ => '',
       };
+}
 
-  static Future<void> refSetStatus(BuildContext context, Task task, TaskStatus status) async {
-    final container = ProviderScope.containerOf(context);
-    await container.read(taskRepositoryProvider).setTaskStatus(task.id, status);
+class _RowIconButton extends StatelessWidget {
+  const _RowIconButton({
+    required this.icon,
+    required this.tooltip,
+    required this.onPressed,
+    this.color,
+  });
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onPressed;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      onPressed: onPressed,
+      icon: Icon(icon, size: 17),
+      tooltip: tooltip,
+      color: color,
+      padding: EdgeInsets.zero,
+      constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
+      visualDensity: VisualDensity.compact,
+    );
   }
 }
 

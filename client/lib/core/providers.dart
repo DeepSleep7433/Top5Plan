@@ -27,6 +27,64 @@ final deviceIdProvider = Provider<String>((ref) => throw UnimplementedError());
 final gamificationSinkProvider =
     Provider<GamificationSink>((ref) => const NoopGamificationSink());
 
+class GamificationNotifier extends Notifier<GamificationState> {
+  final AchievementAudio _audio = AchievementAudio();
+
+  @override
+  GamificationState build() {
+    final prefs = ref.read(appPreferencesProvider);
+    return GamificationState(
+      points: prefs.gamificationPoints,
+      counters: prefs.gamificationCounters,
+      unlocked: prefs.gamificationUnlocked,
+    );
+  }
+
+  Future<AchievementDef?> record(
+    GamificationEventType type, {
+    String? entityId,
+    String? businessDate,
+  }) async {
+    final prefs = ref.read(appPreferencesProvider);
+    final counters = {...state.counters};
+    final unlocked = {...state.unlocked};
+    final base = switch (type) {
+      GamificationEventType.taskCompleted => 10,
+      GamificationEventType.focusCompleted => 20,
+      GamificationEventType.focusAdded => 3,
+      GamificationEventType.issueTriaged => 5,
+      GamificationEventType.reviewCompleted => 25,
+    };
+    counters[type.name] = (counters[type.name] ?? 0) + 1;
+    var points = state.points + base;
+    AchievementDef? newlyUnlocked;
+    for (final def in achievementDefs) {
+      if (def.counterKey == 'points') counters['points'] = points;
+      if (!unlocked.contains(def.id) &&
+          (counters[def.counterKey] ?? 0) >= def.target) {
+        unlocked.add(def.id);
+        points += def.bonusPoints;
+        newlyUnlocked ??= def;
+      }
+    }
+    counters['points'] = points;
+    prefs.gamificationPoints = points;
+    prefs.gamificationCounters = counters;
+    prefs.gamificationUnlocked = unlocked;
+    state = GamificationState(points: points, counters: counters, unlocked: unlocked);
+    if (newlyUnlocked != null && prefs.gamificationSoundEnabled) {
+      unawaited(_audio.play());
+    }
+    return newlyUnlocked;
+  }
+}
+
+final gamificationProvider =
+    NotifierProvider<GamificationNotifier, GamificationState>(
+  GamificationNotifier.new,
+  name: 'gamification',
+);
+
 class WorkflowStepsNotifier extends Notifier<List<WorkflowStepConfig>> {
   Timer? _pushTimer;
   bool _pushing = false;

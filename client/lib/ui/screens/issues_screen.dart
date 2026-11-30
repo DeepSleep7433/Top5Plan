@@ -8,6 +8,7 @@ import 'package:drift/drift.dart' show Value;
 
 import '../../core/api/api_client.dart';
 import '../../core/db/database.dart';
+import '../../core/gamification/gamification.dart';
 import '../../core/models/domain.dart';
 import '../../core/providers.dart';
 import '../theme/app_theme.dart';
@@ -42,7 +43,7 @@ class _IssuesScreenState extends ConsumerState<IssuesScreen> {
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(24, 22, 24, 10),
+          padding: const EdgeInsets.fromLTRB(24, 18, 24, 8),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -52,7 +53,7 @@ class _IssuesScreenState extends ConsumerState<IssuesScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('问题箱', style: Theme.of(context).textTheme.headlineLarge),
+                        Text('问题箱', style: Theme.of(context).textTheme.headlineMedium),
                         const SizedBox(height: 3),
                         Text('遇到问题先记下，在固定时间集中处理；不必立刻调用 AI',
                             style: Theme.of(context)
@@ -71,7 +72,7 @@ class _IssuesScreenState extends ConsumerState<IssuesScreen> {
                   ),
                 ],
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
               Container(
                 padding: const EdgeInsets.fromLTRB(14, 4, 8, 4),
                 decoration: BoxDecoration(
@@ -320,6 +321,15 @@ class _IssuesScreenState extends ConsumerState<IssuesScreen> {
     }
   }
 
+  Future<void> _awardIssueTriage() async {
+    final unlocked = await ref
+        .read(gamificationProvider.notifier)
+        .record(GamificationEventType.issueTriaged);
+    if (unlocked != null && mounted) {
+      await showTopNotice(context, '成就解锁：${unlocked.title}  +${unlocked.bonusPoints} 积分');
+    }
+  }
+
   Future<void> _convertToTask(Issue issue) async {
     final notes = [issue.context.trim(), issue.initialJudgment.trim()]
         .where((v) => v.isNotEmpty)
@@ -329,6 +339,7 @@ class _IssuesScreenState extends ConsumerState<IssuesScreen> {
           notes: notes,
         );
     await ref.read(taskRepositoryProvider).setIssueStatus(issue.id, IssueStatus.resolved);
+    await _awardIssueTriage();
     if (mounted) await showNotice(context, '已转为待办，并标记问题已解决');
   }
 
@@ -359,11 +370,13 @@ class _IssuesScreenState extends ConsumerState<IssuesScreen> {
       linkedIssueId: issue.id,
     );
     await repo.setIssueStatus(issue.id, IssueStatus.resolved);
+    await _awardIssueTriage();
     if (mounted) await showNotice(context, '已转为今日决策 $slot');
   }
 
   Future<void> _archiveIssue(Issue issue) async {
     await ref.read(taskRepositoryProvider).setIssueStatus(issue.id, IssueStatus.archived);
+    await _awardIssueTriage();
     if (mounted) await showNotice(context, '问题已归档');
   }
 
@@ -427,13 +440,13 @@ class _IssueRow extends StatelessWidget {
       IssueStatus.archived => AppColors.muted,
     };
     return Card(
-      margin: const EdgeInsets.only(bottom: 8),
+      margin: const EdgeInsets.only(bottom: 6),
       color: selected ? AppColors.blueSoft.withValues(alpha: 0.5) : null,
       child: InkWell(
         onTap: selecting ? onSelect : onOpen,
         borderRadius: BorderRadius.circular(12),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 11, 10, 11),
+          padding: const EdgeInsets.fromLTRB(10, 8, 8, 8),
           child: Row(
             children: [
               if (selecting)
@@ -662,7 +675,7 @@ class _AIAssistDialogState extends ConsumerState<AIAssistDialog> {
                       ),
                     ],
                     if (_job != null) ...[
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 12),
                       _JobStatus(
                         job: _job!,
                         onRefresh: status == 'queued' || status == 'running' ? _pollOnce : null,

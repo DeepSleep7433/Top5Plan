@@ -4,12 +4,15 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' hide appBuildNumber;
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/api/api_client.dart';
 import '../../core/db/database.dart';
 import '../../core/app_info.dart';
+import '../../core/gamification/gamification.dart';
+import '../../core/ocr/ocr_service.dart';
 import '../../core/providers.dart';
 import '../../core/workflow/workflow_step.dart';
 import '../../core/updates/android_apk_installer.dart';
@@ -36,6 +39,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   final _weeklyTime = TextEditingController(text: '21:30');
   final _excludedIds = TextEditingController();
   final _hotkey = TextEditingController();
+  final _ocrEndpoint = TextEditingController();
   bool _paired = false;
   bool _busy = false;
   bool _dailyEnabled = false;
@@ -54,6 +58,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   bool _autoUpdateCheck = true;
   bool _installingApk = false;
   double _apkProgress = 0;
+  bool _achievementSound = true;
 
   @override
   void initState() {
@@ -62,6 +67,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     _baseUrl.text = prefs.baseUrl;
     _deviceName.text = prefs.deviceName;
     _hotkey.text = prefs.hotkey;
+    _ocrEndpoint.text = prefs.ocrEndpoint;
     _timezone = prefs.timezone;
     _focusMinutes = prefs.focusMinutes;
     _shortBreak = prefs.shortBreakMinutes;
@@ -70,6 +76,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     _autoStart = prefs.autoStart;
     _syncPaused = prefs.syncPaused;
     _autoUpdateCheck = prefs.autoUpdateCheck;
+    _achievementSound = prefs.gamificationSoundEnabled;
     Future.microtask(_init);
   }
 
@@ -83,6 +90,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     _weeklyTime.dispose();
     _excludedIds.dispose();
     _hotkey.dispose();
+    _ocrEndpoint.dispose();
     super.dispose();
   }
 
@@ -125,8 +133,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Widget build(BuildContext context) {
     final conflicts = ref.watch(conflictsProvider).value ?? [];
     final theme = ref.watch(themeModeProvider);
+    final gamification = ref.watch(gamificationProvider);
     return ListView(
-      padding: const EdgeInsets.fromLTRB(24, 22, 24, 32),
+      padding: const EdgeInsets.fromLTRB(24, 18, 24, 28),
       children: [
         Row(
           children: [
@@ -134,7 +143,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('设置', style: Theme.of(context).textTheme.headlineLarge),
+                  Text('设置', style: Theme.of(context).textTheme.headlineMedium),
                   const SizedBox(height: 3),
                   Text('同步、AI、外观与本地数据',
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(color: AppColors.muted)),
@@ -237,7 +246,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   style: const TextStyle(fontSize: 11, color: AppColors.muted)),
           ],
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 10),
         _Section(
           title: '应用更新',
           icon: Icons.system_update_alt,
@@ -283,7 +292,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
           ],
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 10),
         _Section(
           title: '账户时区与复盘调度',
           icon: Icons.schedule_outlined,
@@ -406,7 +415,31 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
           ],
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 10),
+        _Section(
+          title: 'OCR 附加模块',
+          icon: Icons.document_scanner_outlined,
+          children: [
+            TextField(
+              controller: _ocrEndpoint,
+              decoration: const InputDecoration(
+                labelText: 'OCR 接口地址（可选）',
+                hintText: 'https://your-ocr-sidecar/ocr',
+                helperText: '接口接收 image_base64/filename，返回 {"text":"..."}；不配置时保留模块入口。',
+              ),
+            ),
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerRight,
+              child: OutlinedButton.icon(
+                onPressed: _runOcr,
+                icon: const Icon(Icons.image_search_outlined, size: 17),
+                label: const Text('选择图片并识别'),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
         _Section(
           title: 'AI 模型配置',
           icon: Icons.auto_awesome_outlined,
@@ -474,7 +507,94 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ],
           ],
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 10),
+        _Section(
+          title: '积分与成就',
+          icon: Icons.emoji_events_outlined,
+          children: [
+            Row(
+              children: [
+                Text('${gamification.points}',
+                    style: const TextStyle(
+                        fontSize: 26, fontWeight: FontWeight.w800, color: AppColors.blue)),
+                const SizedBox(width: 7),
+                const Text('积分', style: TextStyle(fontSize: 12, color: AppColors.muted)),
+                const Spacer(),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: AppColors.blueSoft,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text('Lv.${gamification.level}',
+                      style: const TextStyle(
+                          fontSize: 11.5, fontWeight: FontWeight.w700, color: AppColors.blue)),
+                ),
+              ],
+            ),
+            const SizedBox(height: 7),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                value: gamification.levelProgress,
+                minHeight: 4,
+                backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+              ),
+            ),
+            const SizedBox(height: 5),
+            Text('距离下一级还差 ${gamification.nextLevelPoints - gamification.points} 分',
+                style: const TextStyle(fontSize: 10.5, color: AppColors.muted)),
+            const SizedBox(height: 12),
+            for (final def in achievementDefs)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Row(
+                  children: [
+                    Icon(
+                      gamification.unlocked.contains(def.id)
+                          ? Icons.emoji_events
+                          : Icons.lock_outline,
+                      size: 17,
+                      color: gamification.unlocked.contains(def.id)
+                          ? AppColors.warning
+                          : AppColors.muted,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(def.title,
+                              style: const TextStyle(
+                                  fontSize: 12, fontWeight: FontWeight.w600)),
+                          Text(def.description,
+                              style: const TextStyle(fontSize: 10.5, color: AppColors.muted)),
+                        ],
+                      ),
+                    ),
+                    Text(
+                      '${gamification.counter(def.counterKey).clamp(0, def.target)}/${def.target}',
+                      style: const TextStyle(fontSize: 10.5, color: AppColors.muted),
+                    ),
+                    const SizedBox(width: 8),
+                    Text('+${def.bonusPoints}',
+                        style: const TextStyle(fontSize: 10.5, color: AppColors.warning)),
+                  ],
+                ),
+              ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('成就音效'),
+              subtitle: const Text('解锁成就时播放原创任务完成号角音效'),
+              value: _achievementSound,
+              onChanged: (v) {
+                setState(() => _achievementSound = v);
+                ref.read(appPreferencesProvider).gamificationSoundEnabled = v;
+              },
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
         _Section(
           title: '冲突处理',
           icon: Icons.call_merge,
@@ -487,7 +607,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 _ConflictRow(conflict: c),
           ],
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 10),
         _Section(
           title: '外观与专注',
           icon: Icons.palette_outlined,
@@ -521,7 +641,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
           ],
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 10),
         _Section(
           title: '清单与标签',
           icon: Icons.label_outline,
@@ -556,7 +676,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ],
         ),
         if (Platform.isWindows) ...[
-          const SizedBox(height: 14),
+          const SizedBox(height: 10),
           _Section(
             title: 'Windows 桌面',
             icon: Icons.desktop_windows_outlined,
@@ -584,7 +704,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ],
           ),
         ],
-        const SizedBox(height: 14),
+        const SizedBox(height: 10),
         _Section(
           title: '本地数据与导出',
           icon: Icons.save_alt_outlined,
@@ -845,6 +965,70 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       setState(() => _errorMessage = e.toString());
     } finally {
       if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _runOcr() async {
+    final endpoint = _ocrEndpoint.text.trim();
+    ref.read(appPreferencesProvider).ocrEndpoint = endpoint;
+    final picked = await FilePicker.platform.pickFiles(type: FileType.image);
+    final path = picked?.files.single.path;
+    if (path == null || !mounted) return;
+    final service = HttpOcrService(endpoint);
+    if (!service.available) {
+      await showNotice(context, 'OCR 接口尚未配置。模块和接口已预留，可接入本地引擎或远程 OCR sidecar。');
+      return;
+    }
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const Center(child: CircularProgressIndicator(strokeWidth: 2)),
+    );
+    try {
+      final result = await service.recognizeImage(path);
+      if (!mounted) return;
+      Navigator.of(context, rootNavigator: true).pop();
+      final textController = TextEditingController(text: result.text);
+      final action = await showDialog<String>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('OCR 识别结果'),
+          content: SizedBox(
+            width: 620,
+            child: TextField(
+              controller: textController,
+              minLines: 8,
+              maxLines: 16,
+              decoration: const InputDecoration(border: OutlineInputBorder()),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context), child: const Text('关闭')),
+            TextButton(
+              onPressed: () async {
+                await Clipboard.setData(ClipboardData(text: textController.text));
+              },
+              child: const Text('复制'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, 'issue'),
+              child: const Text('存为问题'),
+            ),
+          ],
+        ),
+      );
+      textController.dispose();
+      if (action == 'issue' && mounted) {
+        final lines = result.text.split('\n').where((e) => e.trim().isNotEmpty).toList();
+        await ref.read(taskRepositoryProvider).createIssue(
+              title: lines.isEmpty ? 'OCR 识别记录' : lines.first,
+              context: result.text,
+            );
+        if (mounted) await showNotice(context, '已从 OCR 结果创建问题');
+      }
+    } catch (e) {
+      if (mounted) Navigator.of(context, rootNavigator: true).pop();
+      if (mounted) await showError(context, e);
     }
   }
 
@@ -1302,7 +1486,7 @@ class _Section extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SectionCard(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

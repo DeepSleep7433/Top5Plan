@@ -4,6 +4,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../core/db/database.dart';
 import '../../core/db/repository.dart';
+import '../../core/gamification/gamification.dart';
 import '../../core/models/domain.dart';
 import '../../core/providers.dart';
 import '../theme/app_theme.dart';
@@ -29,7 +30,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     return CustomScrollView(
       slivers: [
         SliverPadding(
-          padding: const EdgeInsets.fromLTRB(24, 22, 24, 12),
+          padding: const EdgeInsets.fromLTRB(24, 18, 24, 10),
           sliver: SliverToBoxAdapter(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -40,7 +41,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('每日复盘', style: Theme.of(context).textTheme.headlineLarge),
+                          Text('每日复盘', style: Theme.of(context).textTheme.headlineMedium),
                           const SizedBox(height: 3),
                           Text('用约 5 分钟记录关键判断，不追求凑满',
                               style: Theme.of(context)
@@ -72,11 +73,11 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
                       ),
                   ],
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 10),
                 _ReviewSummary(filled: filled, review: review),
                 const SizedBox(height: 10),
                 _WeeklySummaryCard(summary: weekly.value, loading: weekly.isLoading),
-                const SizedBox(height: 16),
+                const SizedBox(height: 12),
               ],
             ),
           ),
@@ -87,7 +88,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
             children: [
               for (var slot = 1; slot <= 3; slot++)
                 Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
+                  padding: const EdgeInsets.only(bottom: 8),
                   child: _DecisionCard(
                     key: ValueKey('$_date-$slot'),
                     date: _date,
@@ -732,7 +733,15 @@ class _ReflectionCardState extends ConsumerState<_ReflectionCard> {
             aiHelped: _helped.text.trim(),
             aiOverreliance: _overreliance.text.trim(),
           );
-      if (mounted) await showNotice(context, '反思已保存到本机');
+      final unlocked = await ref
+          .read(gamificationProvider.notifier)
+          .record(GamificationEventType.reviewCompleted, businessDate: widget.date);
+      if (mounted) {
+        await showNotice(context, '反思已保存到本机');
+        if (unlocked != null) {
+          await showTopNotice(context, '成就解锁：${unlocked.title}  +${unlocked.bonusPoints} 积分');
+        }
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }

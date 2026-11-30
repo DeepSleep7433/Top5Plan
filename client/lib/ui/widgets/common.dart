@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -269,4 +271,74 @@ String friendlyDate(String? date, {bool withWeekday = false}) {
   if (!withWeekday) return label;
   const weekdays = ['一', '二', '三', '四', '五', '六', '日'];
   return '$label · 周${weekdays[d.weekday - 1]}';
+}
+
+Future<void> showTopNotice(
+  BuildContext context,
+  String message, {
+  String? actionLabel,
+  VoidCallback? onAction,
+  Duration duration = const Duration(seconds: 5),
+}) async {
+  final overlay = Overlay.of(context, rootOverlay: true);
+  late OverlayEntry entry;
+  Timer? timer;
+  var removed = false;
+
+  void remove() {
+    if (removed) return;
+    removed = true;
+    timer?.cancel();
+    entry.remove();
+  }
+
+  entry = OverlayEntry(
+    builder: (context) => Positioned(
+      top: MediaQuery.paddingOf(context).top + 16,
+      left: 0,
+      right: 0,
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 520),
+          child: Material(
+            color: Theme.of(context).colorScheme.inverseSurface,
+            elevation: 10,
+            borderRadius: BorderRadius.circular(10),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 9, 8, 9),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Expanded(
+                    child: Text(
+                      message,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.onInverseSurface,
+                        fontSize: 12.5,
+                      ),
+                    ),
+                  ),
+                  if (actionLabel != null)
+                    TextButton(
+                      onPressed: () {
+                        onAction?.call();
+                        remove();
+                      },
+                      child: Text(actionLabel),
+                    ),
+                  IconButton(
+                    onPressed: remove,
+                    icon: const Icon(Icons.close, size: 16),
+                    tooltip: '关闭',
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+  overlay.insert(entry);
+  timer = Timer(duration, remove);
 }

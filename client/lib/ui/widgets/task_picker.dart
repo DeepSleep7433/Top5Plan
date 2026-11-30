@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/db/database.dart';
+import '../../core/gamification/gamification.dart';
 import '../../core/models/domain.dart';
 import '../../core/providers.dart';
 import 'common.dart';
@@ -134,6 +135,12 @@ Future<void> completeTaskWithPrompt(
   final hasIncomplete = await repo.hasIncompleteSubtasks(task.id);
   if (!hasIncomplete) {
     await repo.setTaskStatus(task.id, TaskStatus.done);
+    final unlocked = await ref
+        .read(gamificationProvider.notifier)
+        .record(GamificationEventType.taskCompleted, entityId: task.id);
+    if (unlocked != null && context.mounted) {
+      showTopNotice(context, '成就解锁：${unlocked.title}  +${unlocked.bonusPoints} 积分');
+    }
     return;
   }
   if (!context.mounted) return;
@@ -150,5 +157,11 @@ Future<void> completeTaskWithPrompt(
   );
   if (ok == true) {
     await repo.setTaskStatus(task.id, TaskStatus.done, completeChildren: true);
+    final unlocked = await ref
+        .read(gamificationProvider.notifier)
+        .record(GamificationEventType.taskCompleted, entityId: task.id);
+    if (unlocked != null && context.mounted) {
+      showTopNotice(context, '成就解锁：${unlocked.title}  +${unlocked.bonusPoints} 积分');
+    }
   }
 }

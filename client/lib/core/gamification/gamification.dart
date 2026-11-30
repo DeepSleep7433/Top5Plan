@@ -1,4 +1,6 @@
-/// Stable event contract for a future optional incentive layer.
+import 'package:audioplayers/audioplayers.dart';
+
+/// Stable event contract for an optional incentive layer.
 ///
 /// Gamification must remain a separate, removable layer: it must not change
 /// task data, sync semantics, review results or AI decisions. A future points
@@ -38,4 +40,99 @@ class NoopGamificationSink implements GamificationSink {
 
   @override
   Future<void> record(GamificationEvent event) async {}
+}
+
+
+class AchievementDef {
+  const AchievementDef({
+    required this.id,
+    required this.title,
+    required this.description,
+    required this.counterKey,
+    required this.target,
+    required this.bonusPoints,
+  });
+
+  final String id;
+  final String title;
+  final String description;
+  final String counterKey;
+  final int target;
+  final int bonusPoints;
+}
+
+const achievementDefs = <AchievementDef>[
+  AchievementDef(
+    id: 'first_task',
+    title: '第一步',
+    description: '完成第一个待办',
+    counterKey: 'taskCompleted',
+    target: 1,
+    bonusPoints: 20,
+  ),
+  AchievementDef(
+    id: 'focus_five',
+    title: '进入状态',
+    description: '完成 5 次专注',
+    counterKey: 'focusCompleted',
+    target: 5,
+    bonusPoints: 50,
+  ),
+  AchievementDef(
+    id: 'review_three',
+    title: '认真收尾',
+    description: '完成 3 次日复盘',
+    counterKey: 'reviewCompleted',
+    target: 3,
+    bonusPoints: 60,
+  ),
+  AchievementDef(
+    id: 'triage_ten',
+    title: '清空噪音',
+    description: '分流 10 个问题箱条目',
+    counterKey: 'issueTriaged',
+    target: 10,
+    bonusPoints: 40,
+  ),
+  AchievementDef(
+    id: 'points_500',
+    title: '长期主义',
+    description: '累计获得 500 积分',
+    counterKey: 'points',
+    target: 500,
+    bonusPoints: 100,
+  ),
+];
+
+class GamificationState {
+  const GamificationState({
+    this.points = 0,
+    this.counters = const {},
+    this.unlocked = const {},
+  });
+
+  final int points;
+  final Map<String, int> counters;
+  final Set<String> unlocked;
+
+  int get level => points ~/ 100 + 1;
+  int get nextLevelPoints => level * 100;
+  double get levelProgress => (points % 100) / 100;
+  int counter(String key) => counters[key] ?? 0;
+}
+
+class AchievementAudio {
+  AchievementAudio();
+
+  final AudioPlayer _player = AudioPlayer();
+
+  Future<void> play() async {
+    try {
+      await _player.stop();
+      await _player.play(AssetSource('sounds/mission_complete.wav'));
+    } catch (_) {
+      // Audio is an optional reward. Never break task completion because the
+      // platform audio backend is unavailable.
+    }
+  }
 }
