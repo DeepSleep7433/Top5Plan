@@ -2,6 +2,14 @@
 
 更新时间：2026-11-30（UTC）
 
+## v1.1.1 启动空白修复（2026-11-30 实测）
+
+- 原因：`AppShell` 的 `IndexedStack` 页面缓存初始全部是 `SizedBox.shrink()`，首次进入没有 hydrate 当前页，导致主内容区空白，切换导航后才出现。
+- 修复：新增 `_pageAt()`，首次 build 时自动创建当前选中页，其他页面仍保持懒加载。
+- Windows `1.1.1+3` 已覆盖安装到本机，保留原 SQLite 数据和已配对令牌；启动后 OCR 可读到“今日”“快速记录”“已同步”等首屏内容，无需刷新。
+- Android `1.1.1` 同步构建；服务端版本仍为 `1.1.0`，客户端更新公告在发布完成后更新。
+- `flutter test --no-pub`：24 项通过。
+
 ## HK 生产部署（2026-11-30 实测）
 
 - 服务端已在 HK 服务器以 Docker Compose 运行，提交 `3095192c79fa7a312e6e23691a70382f9eded8a6`，版本 `1.1.0`，`/readyz` 返回 `database=ok/migrations=current/status=ready`。

@@ -101,8 +101,7 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
             child: IndexedStack(
               index: _index,
               children: [
-                for (var i = 0; i < _pageCache.length; i++)
-                  _pageCache[i] ?? const SizedBox.shrink(),
+                for (var i = 0; i < _pageCache.length; i++) _pageAt(i),
               ],
             ),
           ),
@@ -121,6 +120,16 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
       5 => const SettingsScreen(),
       _ => const SizedBox.shrink(),
     };
+  }
+
+  /// IndexedStack builds every child. Hydrate at least the selected page during
+  /// the first build, otherwise the initial content is an empty placeholder
+  /// until the user switches tabs.
+  Widget _pageAt(int index) {
+    final cached = _pageCache[index];
+    if (cached != null) return cached;
+    if (index == _index) return _pageFor(index);
+    return const SizedBox.shrink();
   }
 
   Future<void> _checkForUpdates() async {
@@ -161,8 +170,7 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
         child: IndexedStack(
           index: _index.clamp(0, 3),
           children: [
-            for (var i = 0; i <= 3; i++)
-              _pageCache[i] ?? const SizedBox.shrink(),
+            for (var i = 0; i <= 3; i++) _pageAt(i),
           ],
         ),
       ),

@@ -1,0 +1,54 @@
+{
+  "product": "T5 决策与待办",
+  "version": "1.1.1",
+  "build_number": 3,
+  "release_date": "2026-11-30",
+  "status": "engineering-delivery-with-documented-blockers",
+  "production": {
+    "client_base_url": "https://hmsmiyu.com/t5",
+    "healthcheck": "https://hmsmiyu.com/t5/readyz",
+    "download_page": "https://t5plan.com/download/",
+    "server_version": "1.1.0",
+    "auto_deploy": "Gitea main -> HK t5-autodeploy.timer every 2 minutes"
+  },
+  "artifacts": {
+    "windows_exe_installer": "windows/t5-setup-1.1.1-x64.exe",
+    "windows_portable": "windows/t5-windows-release-portable.zip",
+    "android_apk": "android/t5-plan-android-release-test.apk"
+  },
+  "checksums": "SHA256SUMS.txt",
+  "signing": {
+    "windows_exe_installer": "unsigned-test-build",
+    "android_apk": "test-keystore",
+    "windows_msix": "not-included-in-1.1.1"
+  },
+  "update_announcement": {
+    "client_endpoint": "/t5/api/v1/app-updates/latest",
+    "windows_download": "https://hmsmiyu.com/t5/dl/1.1.1/t5-setup-1.1.1-x64.exe",
+    "android_download": "https://hmsmiyu.com/t5/dl/1.1.1/t5-plan-android-release-test.apk",
+    "windows_sha256": "4d9d2ce7de3189d56578ffb2e4aa07bba2b115a2a7a9b1f4bed7d7a6a0c5e37b",
+    "android_sha256": "1927913f9231f7b47fdf86f8c525f93206671d535e4661eeef74660b4e20868b",
+    "client_check": "manual + startup/resume + every 6 hours",
+    "auto_install": false,
+    "android_install": "HTTPS download -> SHA-256 verification -> FileProvider -> system installer"
+  },
+  "fixes": [
+    "first-frame blank content in AppShell IndexedStack",
+    "selected page is hydrated during first build; other pages remain lazy"
+  ],
+  "verified": [
+    "flutter test --no-pub: 24 tests passed",
+    "Windows 1.1.1+3 covered install and launch",
+    "first screen OCR contains Today/Quick capture/synced content without navigation",
+    "existing SQLite data and secure device token preserved",
+    "Android APK v2 signature and versionCode 3"
+  ],
+  "known_blockers": [
+    "Windows and Android use test signing; production code signing is still required",
+    "Android real-device install/update/background scheduling not executed",
+    "real AI availability depends on the CommandCode key",
+    "MSIX test certificate trust remains blocked on the current workstation",
+    "auto-deploy health-failure rollback path not exercised in production",
+    "60Hz scroll, screen reader, DPI 100/150/200, Windows 10: not executed"
+  ]
+}
