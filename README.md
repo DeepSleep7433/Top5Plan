@@ -82,6 +82,8 @@ docker compose exec t5d /app/t5d pair
 
 本地 Git 仓库已初始化并打 `v1.0.0` 标签；云端远端配置、拉取/推送和 Release 管理见 [docs/GIT.md](docs/GIT.md)。
 
+生产部署已完成在 HK 服务器：客户端默认服务器为 `https://hmsmiyu.com/t5`，服务端每 2 分钟从私有 Gitea 的 `main` 分支自动同步、构建、健康检查并支持失败回滚。发布客户端更新时使用一条命令上传安装包并推送应用内更新公告。详见 [docs/HK_DEPLOYMENT.md](docs/HK_DEPLOYMENT.md)。
+
 ## 参考
 
 - [Flutter Desktop](https://flutter.dev/development/desktop)

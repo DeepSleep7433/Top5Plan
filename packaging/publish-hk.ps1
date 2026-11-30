@@ -11,7 +11,7 @@
 param(
     [string]$SshHost = 'root@103.145.60.107',
     [string]$SshKey = (Join-Path $HOME '.ssh\hk_103.145.60.107_ed25519'),
-    [string]$Notes = 'T5 v1.1.0：默认连接 HK 服务器，修复公网 API 路由，支持应用内更新检查与 Android APK 安全安装。',
+    [string]$Notes = '',
     [switch]$SkipPublish
 )
 
@@ -22,6 +22,9 @@ if ($pubspec -notmatch '(?m)^version:\s*([0-9]+\.[0-9]+\.[0-9]+)\+([0-9]+)\s*$')
     throw 'Cannot parse client version from client/pubspec.yaml'
 }
 $version = $Matches[1]
+if ([string]::IsNullOrWhiteSpace($Notes)) {
+    $Notes = "T5 v$version：修复与优化同步、更新检查和移动端安装体验。"
+}
 $windows = Join-Path $root "release\$version\windows\t5-setup-$version-x64.exe"
 $apk = Join-Path $root "release\$version\android\t5-plan-android-release-test.apk"
 foreach ($f in @($windows, $apk)) {
@@ -40,6 +43,23 @@ if ($LASTEXITCODE -ne 0) { throw 'ssh mkdir failed' }
 if ($LASTEXITCODE -ne 0) { throw 'scp Windows installer failed' }
 & scp -i $SshKey $apk "${SshHost}:$remoteDir/"
 if ($LASTEXITCODE -ne 0) { throw 'scp Android APK failed' }
+
+$sumFile = Join-Path ([System.IO.Path]::GetTempPath()) "SHA256SUMS-$version.txt"
+@(
+    "$winSha  t5-setup-$version-x64.exe"
+    "$apkSha  t5-plan-android-release-test.apk"
+) | Set-Content -Path $sumFile -Encoding ASCII
+& scp -i $SshKey $sumFile "${SshHost}:$remoteDir/SHA256SUMS.txt"
+if ($LASTEXITCODE -ne 0) { throw 'scp SHA256SUMS failed' }
+Remove-Item -Force $sumFile
+
+$indexTemplate = Get-Content (Join-Path $PSScriptRoot '..\deploy\downloads\index.html') -Raw
+$indexFile = Join-Path ([System.IO.Path]::GetTempPath()) "t5-download-index-$version.html"
+$indexContent = $indexTemplate.Replace('__VERSION__', $version)
+[System.IO.File]::WriteAllText($indexFile, $indexContent, (New-Object System.Text.UTF8Encoding($false)))
+& scp -i $SshKey $indexFile "${SshHost}:/var/www/t5/downloads/index.html"
+if ($LASTEXITCODE -ne 0) { throw 'scp download index failed' }
+Remove-Item -Force $indexFile
 
 $manifest = @(
     [ordered]@{
@@ -62,12 +82,13 @@ $manifest = @(
     }
 )
 $tmp = Join-Path ([System.IO.Path]::GetTempPath()) "t5-updates-$version.json"
-$manifest | ConvertTo-Json -Depth 5 | Set-Content -Path $tmp -Encoding UTF8
+$manifestJson = $manifest | ConvertTo-Json -Depth 5
+[System.IO.File]::WriteAllText($tmp, $manifestJson, (New-Object System.Text.UTF8Encoding($false)))
 & scp -i $SshKey $tmp "${SshHost}:/opt/t5/updates.json"
 if ($LASTEXITCODE -ne 0) { throw 'scp update manifest failed' }
 Remove-Item -Force $tmp
 
-& ssh -i $SshKey $SshHost "chown -R caddy:caddy '$remoteDir'; find '$remoteDir' -type f -exec chmod 644 {} +; sha256sum '$remoteDir'/*"
+& ssh -i $SshKey $SshHost "chown -R caddy:caddy '$remoteDir' /var/www/t5/downloads/index.html; find '$remoteDir' -type f -exec chmod 644 {} +; chmod 644 /var/www/t5/downloads/index.html; sha256sum '$remoteDir'/*"
 if ($LASTEXITCODE -ne 0) { throw 'remote checksum listing failed' }
 
 if (-not $SkipPublish) {

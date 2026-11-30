@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>T5 决策与待办 · 下载</title>
+  <style>
+    :root { color-scheme: dark; --bg:#0b1020; --card:#141b31; --text:#eef3ff; --muted:#9aa8c7; --accent:#7c9cff; }
+    * { box-sizing: border-box; }
+    body { margin:0; min-height:100vh; display:grid; place-items:center; padding:24px;
+      font-family: system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+      background: radial-gradient(circle at 20% 0%, #1d2b56 0, var(--bg) 52%); color:var(--text); }
+    main { width:min(720px,100%); }
+    h1 { font-size:clamp(28px,5vw,44px); margin:0 0 8px; }
+    p { color:var(--muted); line-height:1.7; }
+    .grid { display:grid; gap:14px; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); margin-top:24px; }
+    a.card { display:block; padding:20px; border:1px solid #2a3558; border-radius:16px; background:var(--card);
+      color:var(--text); text-decoration:none; transition:.15s ease; }
+    a.card:hover { transform:translateY(-2px); border-color:var(--accent); }
+    .title { font-size:18px; font-weight:700; margin-bottom:6px; }
+    .meta { color:var(--muted); font-size:13px; }
+    footer { margin-top:24px; color:var(--muted); font-size:12px; }
+    code { color:#cbd5ff; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>T5 决策与待办</h1>
+  <p>单人多设备、离线优先的决策与待办系统。下载地址仅指向已校验的发布文件；Android 应用内更新会强制校验 SHA-256。</p>
+  <div class="grid">
+    <a class="card" href="__VERSION__/t5-setup-__VERSION__-x64.exe">
+      <div class="title">Windows x64 安装包</div>
+      <div class="meta">v__VERSION__ · 无需管理员权限 · 未签名测试构建</div>
+    </a>
+    <a class="card" href="__VERSION__/t5-plan-android-release-test.apk">
+      <div class="title">Android APK</div>
+      <div class="meta">v__VERSION__ · Android 8.0+ · arm64-v8a</div>
+    </a>
+  </div>
+  <footer>
+    校验文件位于 <code>__VERSION__/SHA256SUMS.txt</code>；服务端地址 <code>https://hmsmiyu.com/t5</code>。
+  </footer>
+</main>
+</body>
+</html>

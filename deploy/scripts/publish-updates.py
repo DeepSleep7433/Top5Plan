@@ -23,7 +23,7 @@ def main() -> int:
         print("usage: publish-updates.py /opt/t5/updates.json", file=sys.stderr)
         return 2
     path = sys.argv[1]
-    with open(path, encoding="utf-8") as f:
+    with open(path, encoding="utf-8-sig") as f:
         items = json.load(f)
     if not isinstance(items, list):
         print("updates manifest must be a JSON array", file=sys.stderr)
