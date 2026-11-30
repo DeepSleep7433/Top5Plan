@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -5,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 
 import '../app_info.dart';
+import '../workflow/workflow_step.dart';
 
 class AppPreferences {
   AppPreferences(this._prefs, this._secure);
@@ -25,6 +27,7 @@ class AppPreferences {
   static const _kLongBreakEvery = 'long_break_every';
   static const _kDeviceId = 'device_id';
   static const _kToken = 'device_token';
+  static const _kWorkflowSteps = 'workflow_steps';
 
   static Future<AppPreferences> load() async {
     final prefs = await SharedPreferences.getInstance();
@@ -59,6 +62,26 @@ class AppPreferences {
   set autoUpdateCheck(bool v) => _prefs.setBool(_kAutoUpdateCheck, v);
 
   String get timezone => _prefs.getString(_kTimezone) ?? 'Asia/Shanghai';
+
+  List<WorkflowStepConfig> get workflowSteps {
+    final raw = _prefs.getString(_kWorkflowSteps);
+    if (raw == null || raw.trim().isEmpty) return WorkflowStepConfig.defaults();
+    try {
+      final list = jsonDecode(raw) as List<dynamic>;
+      final steps = list
+          .whereType<Map>()
+          .map((e) => WorkflowStepConfig.fromJson(e.cast<String, dynamic>()))
+          .where((e) => e.id.isNotEmpty && e.title.trim().isNotEmpty)
+          .toList();
+      return steps.isEmpty ? WorkflowStepConfig.defaults() : steps;
+    } catch (_) {
+      return WorkflowStepConfig.defaults();
+    }
+  }
+
+  set workflowSteps(List<WorkflowStepConfig> steps) {
+    _prefs.setString(_kWorkflowSteps, jsonEncode([for (final s in steps) s.toJson()]));
+  }
   set timezone(String v) => _prefs.setString(_kTimezone, v);
 
   int get focusMinutes => _prefs.getInt(_kFocusMinutes) ?? 25;

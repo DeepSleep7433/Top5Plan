@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/db/database.dart';
 import '../../core/models/domain.dart';
 import '../../core/providers.dart';
+import '../../core/workflow/workflow_step.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 import '../widgets/task_editor.dart';
@@ -43,6 +44,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     final decisions = ref.watch(decisionsProvider(date)).value ?? [];
     final openIssues = ref.watch(openIssueCountProvider).value ?? 0;
     final reviewDone = ref.watch(dailyReviewProvider(date)).value != null;
+    final workflowSteps = ref.watch(workflowStepsProvider);
 
     return CustomScrollView(
       slivers: [
@@ -90,16 +92,21 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
                 ),
                 const SizedBox(height: 14),
                 _WorkflowBar(
+                  steps: workflowSteps,
                   focusCount: (focusAsync.value ?? []).length,
                   dueCount: (dueAsync.value ?? []).length,
                   openIssues: openIssues,
                   reviewDone: reviewDone,
+                  focusSeconds: seconds,
                   showReviewNudge: clock.now().hour >= 20 && !reviewDone,
                   onInbox: () => widget.onNavigate(2),
                   onFocus: () => _pickFocus(date),
                   onTasks: () => widget.onNavigate(1),
                   onReview: () => widget.onNavigate(3),
+                  onFocusTimer: () => widget.onNavigate(4),
                   onEndToday: () => widget.onNavigate(3),
+                  onReorder: ref.read(workflowStepsProvider.notifier).reorder,
+                  onEdit: () => _editWorkflow(context),
                 ),
                 const SizedBox(height: 18),
               ],
@@ -177,6 +184,13 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
         ),
         const SliverPadding(padding: EdgeInsets.only(bottom: 30)),
       ],
+    );
+  }
+
+  Future<void> _editWorkflow(BuildContext context) async {
+    await showDialog<void>(
+      context: context,
+      builder: (_) => const WorkflowEditorDialog(),
     );
   }
 
@@ -321,28 +335,65 @@ class _QuickAdd extends StatelessWidget {
 
 class _WorkflowBar extends StatelessWidget {
   const _WorkflowBar({
+    required this.steps,
     required this.focusCount,
     required this.dueCount,
     required this.openIssues,
     required this.reviewDone,
+    required this.focusSeconds,
     required this.showReviewNudge,
     required this.onInbox,
     required this.onFocus,
     required this.onTasks,
     required this.onReview,
+    required this.onFocusTimer,
     required this.onEndToday,
+    required this.onReorder,
+    required this.onEdit,
   });
 
+  final List<WorkflowStepConfig> steps;
   final int focusCount;
   final int dueCount;
   final int openIssues;
   final bool reviewDone;
+  final int focusSeconds;
   final bool showReviewNudge;
   final VoidCallback onInbox;
   final VoidCallback onFocus;
   final VoidCallback onTasks;
   final VoidCallback onReview;
+  final VoidCallback onFocusTimer;
   final VoidCallback onEndToday;
+  final void Function(int oldIndex, int newIndex) onReorder;
+  final VoidCallback onEdit;
+
+  String _value(WorkflowStepConfig step) => switch (step.action) {
+        WorkflowAction.inbox => openIssues == 0 ? '已清空' : '$openIssues 项待处理',
+        WorkflowAction.focus => '$focusCount / 5',
+        WorkflowAction.tasks => dueCount == 0 ? '无到期' : '$dueCount 项',
+        WorkflowAction.review => reviewDone ? '已完成' : '未完成',
+        WorkflowAction.focusTimer => formatDuration(focusSeconds),
+        WorkflowAction.today => '今天',
+      };
+
+  bool _highlighted(WorkflowStepConfig step) => switch (step.action) {
+        WorkflowAction.inbox => openIssues > 0,
+        WorkflowAction.focus => focusCount < 5,
+        WorkflowAction.tasks => dueCount > 0,
+        WorkflowAction.review => !reviewDone,
+        WorkflowAction.focusTimer => focusSeconds == 0,
+        WorkflowAction.today => false,
+      };
+
+  VoidCallback _tap(WorkflowStepConfig step) => switch (step.action) {
+        WorkflowAction.inbox => onInbox,
+        WorkflowAction.focus => onFocus,
+        WorkflowAction.tasks => onTasks,
+        WorkflowAction.review => onReview,
+        WorkflowAction.focusTimer => onFocusTimer,
+        WorkflowAction.today => () {},
+      };
 
   @override
   Widget build(BuildContext context) {
@@ -357,6 +408,11 @@ class _WorkflowBar extends StatelessWidget {
               const SizedBox(width: 8),
               Text('今天的流程', style: Theme.of(context).textTheme.titleMedium),
               const Spacer(),
+              IconButton(
+                onPressed: onEdit,
+                icon: const Icon(Icons.tune, size: 17),
+                tooltip: '编辑流程',
+              ),
               TextButton.icon(
                 onPressed: onEndToday,
                 icon: const Icon(Icons.nights_stay_outlined, size: 16),
@@ -364,40 +420,39 @@ class _WorkflowBar extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 7),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              _FlowStep(
-                icon: Icons.inbox_outlined,
-                label: '问题箱',
-                value: openIssues == 0 ? '已清空' : '$openIssues 项待处理',
-                highlighted: openIssues > 0,
-                onTap: onInbox,
-              ),
-              _FlowStep(
-                icon: Icons.center_focus_strong_outlined,
-                label: '今日重点',
-                value: '$focusCount / 5',
-                highlighted: focusCount < 5,
-                onTap: onFocus,
-              ),
-              _FlowStep(
-                icon: Icons.event_available_outlined,
-                label: '今日到期',
-                value: dueCount == 0 ? '无到期' : '$dueCount 项',
-                highlighted: dueCount > 0,
-                onTap: onTasks,
-              ),
-              _FlowStep(
-                icon: Icons.auto_awesome_outlined,
-                label: '复盘',
-                value: reviewDone ? '已完成' : '未完成',
-                highlighted: !reviewDone,
-                onTap: onReview,
-              ),
-            ],
+          const SizedBox(height: 4),
+          SizedBox(
+            height: 62,
+            child: ReorderableListView.builder(
+              scrollDirection: Axis.horizontal,
+              buildDefaultDragHandles: false,
+              padding: EdgeInsets.zero,
+              itemCount: steps.length,
+              onReorder: onReorder,
+              itemBuilder: (context, index) {
+                final step = steps[index];
+                return ReorderableDelayedDragStartListener(
+                  key: ValueKey(step.id),
+                  index: index,
+                  child: Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: SizedBox(
+                      width: 136,
+                      child: Tooltip(
+                        message: '长按拖动，点击进入',
+                        child: _FlowStep(
+                          icon: step.action.icon,
+                          label: step.title,
+                          value: _value(step),
+                          highlighted: _highlighted(step),
+                          onTap: _tap(step),
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
           ),
           if (showReviewNudge) ...[
             const SizedBox(height: 10),
@@ -474,10 +529,18 @@ class _FlowStep extends StatelessWidget {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(label, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
-                  Text(value, style: TextStyle(fontSize: 10.5, color: fg)),
+                  Text(label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
+                  Text(value,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 10.5, color: fg)),
                 ],
               ),
+              const SizedBox(width: 3),
+              Icon(Icons.drag_indicator, size: 13, color: fg.withValues(alpha: 0.65)),
             ],
           ),
         ),
@@ -901,5 +964,179 @@ class _YesterdayCandidates extends StatelessWidget {
         },
       );
     });
+  }
+}
+
+
+class WorkflowEditorDialog extends ConsumerStatefulWidget {
+  const WorkflowEditorDialog({super.key});
+
+  @override
+  ConsumerState<WorkflowEditorDialog> createState() => _WorkflowEditorDialogState();
+}
+
+class _WorkflowEditorDialogState extends ConsumerState<WorkflowEditorDialog> {
+  Future<void> _editStep(WorkflowStepConfig? step) async {
+    final title = TextEditingController(text: step?.title ?? '');
+    var action = step?.action ?? WorkflowAction.tasks;
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setLocal) => AlertDialog(
+          title: Text(step == null ? '添加流程步骤' : '修改流程步骤'),
+          content: SizedBox(
+            width: 420,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: title,
+                  autofocus: true,
+                  decoration: const InputDecoration(labelText: '步骤名称'),
+                ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<WorkflowAction>(
+                  initialValue: action,
+                  decoration: const InputDecoration(labelText: '点击后进入'),
+                  items: [
+                    for (final value in WorkflowAction.values)
+                      DropdownMenuItem(value: value, child: Text(value.label)),
+                  ],
+                  onChanged: (value) => setLocal(() => action = value ?? action),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('取消')),
+            FilledButton(
+              onPressed: () {
+                if (title.text.trim().isEmpty) return;
+                Navigator.pop(context, true);
+              },
+              child: const Text('保存'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (result == true) {
+      if (step == null) {
+        ref.read(workflowStepsProvider.notifier).add(
+              title: title.text,
+              action: action,
+            );
+      } else {
+        ref.read(workflowStepsProvider.notifier).update(
+              step.id,
+              title: title.text,
+              action: action,
+            );
+      }
+    }
+    title.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final steps = ref.watch(workflowStepsProvider);
+    return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 560, maxHeight: 680),
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 10, 10),
+              child: Row(
+                children: [
+                  const Icon(Icons.route_outlined, size: 20, color: AppColors.blue),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('自定义今日流程', style: Theme.of(context).textTheme.titleLarge),
+                        Text('拖动排序，添加、修改或删除步骤；至少保留一步',
+                            style: Theme.of(context)
+                                .textTheme
+                                .bodySmall
+                                ?.copyWith(color: AppColors.muted)),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.close, size: 19),
+                  ),
+                ],
+              ),
+            ),
+            const Divider(height: 1),
+            Expanded(
+              child: ReorderableListView.builder(
+                padding: const EdgeInsets.all(16),
+                buildDefaultDragHandles: false,
+                itemCount: steps.length,
+                onReorder: ref.read(workflowStepsProvider.notifier).reorder,
+                itemBuilder: (context, index) {
+                  final step = steps[index];
+                  return Card(
+                    key: ValueKey(step.id),
+                    margin: const EdgeInsets.only(bottom: 8),
+                    child: ListTile(
+                      leading: ReorderableDragStartListener(
+                        index: index,
+                        child: const Icon(Icons.drag_indicator),
+                      ),
+                      title: Text(step.title),
+                      subtitle: Text('点击后进入：${step.action.label}'),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            onPressed: () => _editStep(step),
+                            icon: const Icon(Icons.edit_outlined, size: 18),
+                            tooltip: '修改',
+                          ),
+                          IconButton(
+                            onPressed: steps.length <= 1
+                                ? null
+                                : () => ref
+                                    .read(workflowStepsProvider.notifier)
+                                    .remove(step.id),
+                            icon: const Icon(Icons.delete_outline, size: 18),
+                            tooltip: steps.length <= 1 ? '至少保留一个步骤' : '删除',
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+            const Divider(height: 1),
+            Padding(
+              padding: const EdgeInsets.all(14),
+              child: Row(
+                children: [
+                  TextButton.icon(
+                    onPressed: () => ref.read(workflowStepsProvider.notifier).resetDefaults(),
+                    icon: const Icon(Icons.restore, size: 17),
+                    label: const Text('恢复默认'),
+                  ),
+                  const Spacer(),
+                  FilledButton.icon(
+                    onPressed: () => _editStep(null),
+                    icon: const Icon(Icons.add, size: 17),
+                    label: const Text('添加步骤'),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }

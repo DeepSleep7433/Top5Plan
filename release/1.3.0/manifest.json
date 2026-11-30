@@ -1,0 +1,59 @@
+{
+  "product": "T5 决策与待办",
+  "version": "1.3.0",
+  "build_number": 5,
+  "release_date": "2026-11-30",
+  "status": "engineering-delivery-with-documented-blockers",
+  "production": {
+    "client_base_url": "https://hmsmiyu.com/t5",
+    "healthcheck": "https://hmsmiyu.com/t5/readyz",
+    "download_page": "https://t5plan.com/download/",
+    "server_version": "1.2.0",
+    "auto_deploy": "Gitea main -> HK t5-autodeploy.timer every 2 minutes"
+  },
+  "artifacts": {
+    "windows_exe_installer": "windows/t5-setup-1.3.0-x64.exe",
+    "windows_portable": "windows/t5-windows-release-portable.zip",
+    "android_apk": "android/t5-plan-android-release-test.apk"
+  },
+  "checksums": "SHA256SUMS.txt",
+  "signing": {
+    "windows_exe_installer": "unsigned-test-build",
+    "android_apk": "test-keystore",
+    "windows_msix": "not-included-in-1.3.0"
+  },
+  "update_announcement": {
+    "client_endpoint": "/t5/api/v1/app-updates/latest",
+    "windows_download": "https://hmsmiyu.com/t5/dl/1.3.0/t5-setup-1.3.0-x64.exe",
+    "android_download": "https://hmsmiyu.com/t5/dl/1.3.0/t5-plan-android-release-test.apk",
+    "windows_sha256": "eb40ca5e1a4d7cc0efcb352608c332c13665e1c91c481a49ae0d71f6f5970c8b",
+    "android_sha256": "6b0856e1147d6864214edfc3b8bb62840b56cf859909aca31c0f4fcf3301a8d4",
+    "client_check": "manual + startup/resume + every 6 hours",
+    "auto_install": false,
+    "android_install": "HTTPS download -> SHA-256 verification -> FileProvider -> system installer"
+  },
+  "features": [
+    "drag-to-reorder today workflow",
+    "user-defined workflow add/edit/delete/reset",
+    "configurable target page per workflow step",
+    "today workflow counts and click-through",
+    "end today and tomorrow candidates",
+    "inbox triage and weekly trends",
+    "optional gamification interface"
+  ],
+  "verified": [
+    "flutter test --no-pub: 27 tests passed",
+    "Windows 1.3.0+5 covered install and launch",
+    "existing SQLite data, device token and AI config preserved",
+    "workflow preferences persist in SharedPreferences",
+    "Android APK v2 signature and versionCode 5"
+  ],
+  "known_blockers": [
+    "workflow configuration is local-only in 1.3.0; cross-device sync is next",
+    "Windows and Android use test signing; production code signing is still required",
+    "Android real-device install/update/background scheduling not executed",
+    "real AI availability depends on the CommandCode key",
+    "MSIX test certificate trust remains blocked on the current workstation",
+    "auto-deploy health-failure rollback path not exercised in production"
+  ]
+}

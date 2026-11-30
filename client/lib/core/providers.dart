@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:uuid/uuid.dart';
 
 import 'api/api_client.dart';
 import 'db/database.dart';
@@ -7,6 +8,7 @@ import 'models/domain.dart';
 import 'db/repository.dart';
 import 'export/export_service.dart';
 import 'gamification/gamification.dart';
+import 'workflow/workflow_step.dart';
 import 'notifications/reminder_service.dart';
 import 'settings/preferences.dart';
 import 'sync/sync_service.dart';
@@ -22,6 +24,57 @@ final exportServiceProvider = Provider<ExportService>((ref) => throw Unimplement
 final deviceIdProvider = Provider<String>((ref) => throw UnimplementedError());
 final gamificationSinkProvider =
     Provider<GamificationSink>((ref) => const NoopGamificationSink());
+
+class WorkflowStepsNotifier extends Notifier<List<WorkflowStepConfig>> {
+  @override
+  List<WorkflowStepConfig> build() =>
+      ref.read(appPreferencesProvider).workflowSteps;
+
+  void _save(List<WorkflowStepConfig> steps) {
+    if (steps.isEmpty) return;
+    ref.read(appPreferencesProvider).workflowSteps = steps;
+    state = List.unmodifiable(steps);
+  }
+
+  void reorder(int oldIndex, int newIndex) {
+    final next = [...state];
+    if (newIndex > oldIndex) newIndex -= 1;
+    final item = next.removeAt(oldIndex);
+    next.insert(newIndex, item);
+    _save(next);
+  }
+
+  void add({required String title, required WorkflowAction action}) {
+    final trimmed = title.trim();
+    if (trimmed.isEmpty) return;
+    _save([
+      ...state,
+      WorkflowStepConfig(id: const Uuid().v4(), title: trimmed, action: action),
+    ]);
+  }
+
+  void update(String id, {required String title, required WorkflowAction action}) {
+    final trimmed = title.trim();
+    if (trimmed.isEmpty) return;
+    _save([
+      for (final step in state)
+        if (step.id == id) step.copyWith(title: trimmed, action: action) else step,
+    ]);
+  }
+
+  void remove(String id) {
+    if (state.length <= 1) return;
+    _save(state.where((step) => step.id != id).toList());
+  }
+
+  void resetDefaults() => _save(WorkflowStepConfig.defaults());
+}
+
+final workflowStepsProvider =
+    NotifierProvider<WorkflowStepsNotifier, List<WorkflowStepConfig>>(
+  WorkflowStepsNotifier.new,
+  name: 'workflowSteps',
+);
 
 class TimezoneNotifier extends Notifier<String> {
   @override
