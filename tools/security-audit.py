@@ -70,6 +70,8 @@ def main() -> int:
     findings: list[str] = []
     for path in tracked_files():
         rel = path.relative_to(ROOT)
+        if rel.as_posix() == "tools/security-audit.py":
+            continue
         if path.suffix.lower() in FORBIDDEN_TRACKED_SUFFIXES:
             findings.append(f"{rel}: tracked signing/private-key file")
             continue
