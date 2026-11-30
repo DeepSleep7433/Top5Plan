@@ -211,6 +211,10 @@ class _IssuesScreenState extends ConsumerState<IssuesScreen> {
                       setState(() => _selected = {issue.id});
                       _openAssist();
                     },
+                    onConvertTask: () => _convertToTask(issue),
+                    onConvertDecision: () => _convertToDecision(issue),
+                    onArchive: () => _archiveIssue(issue),
+                    onKeepOpen: () => _keepIssueOpen(issue),
                   );
                 },
               );
@@ -316,6 +320,58 @@ class _IssuesScreenState extends ConsumerState<IssuesScreen> {
     }
   }
 
+  Future<void> _convertToTask(Issue issue) async {
+    final notes = [issue.context.trim(), issue.initialJudgment.trim()]
+        .where((v) => v.isNotEmpty)
+        .join('\n\n');
+    await ref.read(taskRepositoryProvider).createTask(
+          title: issue.title,
+          notes: notes,
+        );
+    await ref.read(taskRepositoryProvider).setIssueStatus(issue.id, IssueStatus.resolved);
+    if (mounted) await showNotice(context, '已转为待办，并标记问题已解决');
+  }
+
+  Future<void> _convertToDecision(Issue issue) async {
+    final repo = ref.read(taskRepositoryProvider);
+    final date = ref.read(todayProvider);
+    final decisions = await repo.watchDecisions(date).first;
+    final used = decisions.map((d) => d.slot).toSet();
+    int slot = 0;
+    for (var candidate = 1; candidate <= 3; candidate++) {
+      if (!used.contains(candidate)) {
+        slot = candidate;
+        break;
+      }
+    }
+    if (slot == 0) {
+      if (mounted) await showNotice(context, '今天的 3 个决策位已满，请先整理复盘');
+      return;
+    }
+    await repo.saveDecision(
+      date: date,
+      slot: slot,
+      decisionText: issue.title,
+      rationale: issue.initialJudgment.trim().isNotEmpty
+          ? issue.initialJudgment.trim()
+          : issue.context.trim(),
+      participation: AiParticipation.none,
+      linkedIssueId: issue.id,
+    );
+    await repo.setIssueStatus(issue.id, IssueStatus.resolved);
+    if (mounted) await showNotice(context, '已转为今日决策 $slot');
+  }
+
+  Future<void> _archiveIssue(Issue issue) async {
+    await ref.read(taskRepositoryProvider).setIssueStatus(issue.id, IssueStatus.archived);
+    if (mounted) await showNotice(context, '问题已归档');
+  }
+
+  Future<void> _keepIssueOpen(Issue issue) async {
+    await ref.read(taskRepositoryProvider).setIssueStatus(issue.id, IssueStatus.thinking);
+    if (mounted) await showNotice(context, '已保留为未解决问题');
+  }
+
   Future<void> _batchResolve() async {
     for (final id in _selected.toList()) {
       await ref.read(taskRepositoryProvider).setIssueStatus(id, IssueStatus.resolved);
@@ -345,6 +401,10 @@ class _IssueRow extends StatelessWidget {
     required this.onSelect,
     required this.onOpen,
     required this.onAssist,
+    required this.onConvertTask,
+    required this.onConvertDecision,
+    required this.onArchive,
+    required this.onKeepOpen,
   });
   final Issue issue;
   final bool selected;
@@ -352,6 +412,10 @@ class _IssueRow extends StatelessWidget {
   final VoidCallback onSelect;
   final VoidCallback onOpen;
   final VoidCallback onAssist;
+  final VoidCallback onConvertTask;
+  final VoidCallback onConvertDecision;
+  final VoidCallback onArchive;
+  final VoidCallback onKeepOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -404,6 +468,31 @@ class _IssueRow extends StatelessWidget {
                 onPressed: onAssist,
                 icon: const Icon(Icons.auto_awesome_outlined, size: 17),
                 tooltip: '用 AI 协助分析',
+              ),
+              PopupMenuButton<String>(
+                tooltip: '分流处理',
+                onSelected: (value) {
+                  switch (value) {
+                    case 'task':
+                      onConvertTask();
+                      break;
+                    case 'decision':
+                      onConvertDecision();
+                      break;
+                    case 'archive':
+                      onArchive();
+                      break;
+                    case 'open':
+                      onKeepOpen();
+                      break;
+                  }
+                },
+                itemBuilder: (context) => const [
+                  PopupMenuItem(value: 'task', child: Text('转为待办')),
+                  PopupMenuItem(value: 'decision', child: Text('转为今日决策')),
+                  PopupMenuItem(value: 'archive', child: Text('归档')),
+                  PopupMenuItem(value: 'open', child: Text('保留为未解问题')),
+                ],
               ),
             ],
           ),

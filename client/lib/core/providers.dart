@@ -6,6 +6,7 @@ import 'db/database.dart';
 import 'models/domain.dart';
 import 'db/repository.dart';
 import 'export/export_service.dart';
+import 'gamification/gamification.dart';
 import 'notifications/reminder_service.dart';
 import 'settings/preferences.dart';
 import 'sync/sync_service.dart';
@@ -19,6 +20,8 @@ final syncServiceProvider = Provider<SyncService>((ref) => throw UnimplementedEr
 final reminderServiceProvider = Provider<ReminderService>((ref) => throw UnimplementedError());
 final exportServiceProvider = Provider<ExportService>((ref) => throw UnimplementedError());
 final deviceIdProvider = Provider<String>((ref) => throw UnimplementedError());
+final gamificationSinkProvider =
+    Provider<GamificationSink>((ref) => const NoopGamificationSink());
 
 class TimezoneNotifier extends Notifier<String> {
   @override
@@ -101,6 +104,17 @@ final issuesProvider = StreamProvider.autoDispose.family<List<Issue>, int?>((ref
       );
 });
 
+/// Issues that still need attention, excluding resolved and archived items.
+final openIssueCountProvider = StreamProvider<int>((ref) {
+  return ref.watch(taskRepositoryProvider).watchIssues().map(
+        (issues) => issues
+            .where((i) =>
+                i.status == IssueStatus.thinking.value ||
+                i.status == IssueStatus.queued.value)
+            .length,
+      );
+});
+
 final listsProvider = StreamProvider.autoDispose((ref) {
   return ref.watch(taskRepositoryProvider).watchLists();
 });
@@ -111,6 +125,11 @@ final tagsProvider = StreamProvider.autoDispose((ref) {
 
 final todayFocusSecondsProvider = StreamProvider.autoDispose((ref) {
   return ref.watch(taskRepositoryProvider).watchTodayFocusSeconds();
+});
+
+final weeklySummaryProvider =
+    FutureProvider.autoDispose.family<WeeklySummary, String>((ref, date) {
+  return ref.watch(taskRepositoryProvider).weeklySummary(date);
 });
 
 final todayCompletedProvider = StreamProvider.autoDispose((ref) {

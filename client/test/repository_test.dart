@@ -33,6 +33,44 @@ void main() {
     expect(rows.where((e) => !e.deleted), hasLength(5));
   });
 
+  test('tomorrow candidates carry unfinished focus and due tasks', () async {
+    final today = todayBusinessDate();
+    final tomorrow = businessDateOf(DateTime.parse(today).add(const Duration(days: 1)));
+    final focusTask = await repo.createTask(title: '今天没做完', dueDate: today);
+    await repo.addFocusTask(today, focusTask.id);
+    final overdue = await repo.createTask(title: '已经逾期', dueDate: today);
+    final alreadyTomorrow = await repo.createTask(title: '明天已选', dueDate: today);
+    await repo.addFocusTask(tomorrow, alreadyTomorrow.id);
+    final candidates = await repo.tomorrowCandidates(today);
+    expect(candidates.map((t) => t.id), containsAll([focusTask.id, overdue.id]));
+    expect(candidates.map((t) => t.id), isNot(contains(alreadyTomorrow.id)));
+  });
+
+  test('weekly summary aggregates tasks, focus, reviews and decisions', () async {
+    final today = todayBusinessDate();
+    final task = await repo.createTask(title: '本周完成');
+    await repo.setTaskStatus(task.id, TaskStatus.done);
+    final now = DateTime.now();
+    await repo.addFocusRecord(
+      startedAt: now.subtract(const Duration(minutes: 25)),
+      endedAt: now,
+      label: '周统计',
+    );
+    await repo.saveDailyReview(date: today, aiHelped: '测试', aiOverreliance: '测试');
+    await repo.saveDecision(
+      date: today,
+      slot: 1,
+      decisionText: '本周决策',
+      rationale: '测试',
+      participation: AiParticipation.none,
+    );
+    final summary = await repo.weeklySummary(today);
+    expect(summary.completedTasks, greaterThanOrEqualTo(1));
+    expect(summary.focusSeconds, greaterThanOrEqualTo(25 * 60));
+    expect(summary.reviewDays, greaterThanOrEqualTo(1));
+    expect(summary.decisions, greaterThanOrEqualTo(1));
+  });
+
   test('overlapping focus records keep full duration but de-duplicate effective time', () async {
     final start = DateTime.utc(2026, 11, 16, 2, 0);
     final first = await repo.addFocusRecord(

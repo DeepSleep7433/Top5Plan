@@ -10,6 +10,20 @@ import 'database.dart';
 
 typedef MutationCallback = void Function();
 
+class WeeklySummary {
+  const WeeklySummary({
+    required this.completedTasks,
+    required this.focusSeconds,
+    required this.reviewDays,
+    required this.decisions,
+  });
+
+  final int completedTasks;
+  final int focusSeconds;
+  final int reviewDays;
+  final int decisions;
+}
+
 class TaskRepository {
   TaskRepository({
     required this.db,
@@ -57,6 +71,45 @@ class TaskRepository {
             readsFrom: {db.dailyFoci, db.tasks})
         .watch()
         .map((rows) => rows.map((r) => db.tasks.map(r.data)).toList());
+  }
+
+  /// Tasks worth carrying into tomorrow's five-item shortlist: unfinished
+  /// today's focus items and unfinished tasks due today or earlier.
+  Future<List<Task>> tomorrowCandidates(String date) async {
+    final tomorrow = businessDateOf(DateTime.parse(date).add(const Duration(days: 1)));
+    final sql = '''
+      SELECT t.* FROM tasks t
+      WHERE t.deleted = 0 AND t.archived = 0 AND t.status != 2
+        AND (
+          EXISTS (
+            SELECT 1 FROM daily_foci f
+            WHERE f.business_date = ? AND f.task_id = t.id AND f.deleted = 0
+          )
+          OR (t.due_date IS NOT NULL AND t.due_date <= ?)
+        )
+        AND NOT EXISTS (
+          SELECT 1 FROM daily_foci f2
+          WHERE f2.business_date = ? AND f2.task_id = t.id AND f2.deleted = 0
+        )
+      ORDER BY
+        t.priority DESC,
+        t.due_date IS NULL,
+        t.due_date,
+        t.sort_order,
+        t.created_at
+    ''';
+    final rows = await db
+        .customSelect(
+          sql,
+          variables: [
+            Variable.withString(date),
+            Variable.withString(date),
+            Variable.withString(tomorrow),
+          ],
+          readsFrom: {db.tasks, db.dailyFoci},
+        )
+        .get();
+    return rows.map((row) => db.tasks.map(row.data)).toList();
   }
 
   Stream<List<Task>> watchAllTasks({
@@ -805,6 +858,50 @@ class TaskRepository {
       variables: [Variable.withDateTime(start.toUtc()), Variable.withDateTime(end.toUtc())],
       readsFrom: {db.focusRecords},
     ).get().then((rows) => rows.map((r) => r.data).toList());
+  }
+
+  Future<WeeklySummary> weeklySummary(String date) async {
+    final day = DateTime.parse(date);
+    final startDate = businessDateOf(
+      day.subtract(Duration(days: day.weekday - 1)),
+    );
+    final endDate = businessDateOf(
+      day.add(Duration(days: 8 - day.weekday)),
+    );
+    final start = DateTime.parse('${startDate}T00:00:00Z');
+    final end = DateTime.parse('${endDate}T00:00:00Z');
+    final completed = await (db.selectOnly(db.tasks)
+          ..addColumns([db.tasks.id.count()])
+          ..where(db.tasks.deleted.equals(false) &
+              db.tasks.completedAt.isBiggerOrEqualValue(start) &
+              db.tasks.completedAt.isSmallerThanValue(end)))
+        .map((row) => row.read(db.tasks.id.count()) ?? 0)
+        .getSingle();
+    final focusRows = await focusByDay(start, end);
+    final focusSeconds = focusRows.fold<int>(
+      0,
+      (sum, row) => sum + ((row['seconds'] as num?)?.toInt() ?? 0),
+    );
+    final reviewDays = await (db.selectOnly(db.dailyReviews)
+          ..addColumns([db.dailyReviews.id.count()])
+          ..where(db.dailyReviews.deleted.equals(false) &
+              db.dailyReviews.businessDate.isBiggerOrEqualValue(startDate) &
+              db.dailyReviews.businessDate.isSmallerThanValue(endDate)))
+        .map((row) => row.read(db.dailyReviews.id.count()) ?? 0)
+        .getSingle();
+    final decisions = await (db.selectOnly(db.decisions)
+          ..addColumns([db.decisions.id.count()])
+          ..where(db.decisions.deleted.equals(false) &
+              db.decisions.businessDate.isBiggerOrEqualValue(startDate) &
+              db.decisions.businessDate.isSmallerThanValue(endDate)))
+        .map((row) => row.read(db.decisions.id.count()) ?? 0)
+        .getSingle();
+    return WeeklySummary(
+      completedTasks: completed,
+      focusSeconds: focusSeconds,
+      reviewDays: reviewDays,
+      decisions: decisions,
+    );
   }
 
   // ---------------------------------------------------------------------------

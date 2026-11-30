@@ -1,0 +1,58 @@
+{
+  "product": "T5 决策与待办",
+  "version": "1.2.0",
+  "build_number": 4,
+  "release_date": "2026-11-30",
+  "status": "engineering-delivery-with-documented-blockers",
+  "production": {
+    "client_base_url": "https://hmsmiyu.com/t5",
+    "healthcheck": "https://hmsmiyu.com/t5/readyz",
+    "download_page": "https://t5plan.com/download/",
+    "server_version": "1.1.1",
+    "auto_deploy": "Gitea main -> HK t5-autodeploy.timer every 2 minutes"
+  },
+  "artifacts": {
+    "windows_exe_installer": "windows/t5-setup-1.2.0-x64.exe",
+    "windows_portable": "windows/t5-windows-release-portable.zip",
+    "android_apk": "android/t5-plan-android-release-test.apk"
+  },
+  "checksums": "SHA256SUMS.txt",
+  "signing": {
+    "windows_exe_installer": "unsigned-test-build",
+    "android_apk": "test-keystore",
+    "windows_msix": "not-included-in-1.2.0"
+  },
+  "update_announcement": {
+    "client_endpoint": "/t5/api/v1/app-updates/latest",
+    "windows_download": "https://hmsmiyu.com/t5/dl/1.2.0/t5-setup-1.2.0-x64.exe",
+    "android_download": "https://hmsmiyu.com/t5/dl/1.2.0/t5-plan-android-release-test.apk",
+    "windows_sha256": "79b382cf810acbd0e06ee9efce25f55ddf509609f1a64d62ed08a28ee3e6035c",
+    "android_sha256": "14a1b4d69a04892854929f0f63fcd7f317144a3e27885e5f17a9b8453c58e12c",
+    "client_check": "manual + startup/resume + every 6 hours",
+    "auto_install": false,
+    "android_install": "HTTPS download -> SHA-256 verification -> FileProvider -> system installer"
+  },
+  "features": [
+    "today workflow bar with issue/focus/due/review counts",
+    "end today and tomorrow candidate generation",
+    "inbox one-click triage to task/decision/archive/open",
+    "weekly trend summary on review screen",
+    "optional gamification event/sink interface",
+    "first-frame page hydration fix"
+  ],
+  "verified": [
+    "flutter test --no-pub: 26 tests passed",
+    "Windows 1.2.0+4 covered install and launch",
+    "first screen OCR contains workflow controls and review entry",
+    "existing SQLite data, device token and AI config preserved",
+    "Android APK v2 signature and versionCode 4"
+  ],
+  "known_blockers": [
+    "Windows and Android use test signing; production code signing is still required",
+    "Android real-device install/update/background scheduling not executed",
+    "real AI availability depends on the CommandCode key",
+    "MSIX test certificate trust remains blocked on the current workstation",
+    "auto-deploy health-failure rollback path not exercised in production",
+    "60Hz scroll, screen reader, DPI 100/150/200, Windows 10: not executed"
+  ]
+}

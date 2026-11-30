@@ -41,6 +41,8 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     final seconds = ref.watch(todayFocusSecondsProvider).value ?? 0;
     final completed = ref.watch(todayCompletedProvider).value ?? 0;
     final decisions = ref.watch(decisionsProvider(date)).value ?? [];
+    final openIssues = ref.watch(openIssueCountProvider).value ?? 0;
+    final reviewDone = ref.watch(dailyReviewProvider(date)).value != null;
 
     return CustomScrollView(
       slivers: [
@@ -85,6 +87,19 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
                   seconds: seconds,
                   completed: completed,
                   onFocus: () => widget.onNavigate(4),
+                ),
+                const SizedBox(height: 14),
+                _WorkflowBar(
+                  focusCount: (focusAsync.value ?? []).length,
+                  dueCount: (dueAsync.value ?? []).length,
+                  openIssues: openIssues,
+                  reviewDone: reviewDone,
+                  showReviewNudge: clock.now().hour >= 20 && !reviewDone,
+                  onInbox: () => widget.onNavigate(2),
+                  onFocus: () => _pickFocus(date),
+                  onTasks: () => widget.onNavigate(1),
+                  onReview: () => widget.onNavigate(3),
+                  onEndToday: () => widget.onNavigate(3),
                 ),
                 const SizedBox(height: 18),
               ],
@@ -299,6 +314,173 @@ class _QuickAdd extends StatelessWidget {
                 : const Text('添加'),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _WorkflowBar extends StatelessWidget {
+  const _WorkflowBar({
+    required this.focusCount,
+    required this.dueCount,
+    required this.openIssues,
+    required this.reviewDone,
+    required this.showReviewNudge,
+    required this.onInbox,
+    required this.onFocus,
+    required this.onTasks,
+    required this.onReview,
+    required this.onEndToday,
+  });
+
+  final int focusCount;
+  final int dueCount;
+  final int openIssues;
+  final bool reviewDone;
+  final bool showReviewNudge;
+  final VoidCallback onInbox;
+  final VoidCallback onFocus;
+  final VoidCallback onTasks;
+  final VoidCallback onReview;
+  final VoidCallback onEndToday;
+
+  @override
+  Widget build(BuildContext context) {
+    return SectionCard(
+      padding: const EdgeInsets.fromLTRB(16, 13, 16, 13),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.route_outlined, size: 18, color: AppColors.blue),
+              const SizedBox(width: 8),
+              Text('今天的流程', style: Theme.of(context).textTheme.titleMedium),
+              const Spacer(),
+              TextButton.icon(
+                onPressed: onEndToday,
+                icon: const Icon(Icons.nights_stay_outlined, size: 16),
+                label: const Text('结束今天'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 7),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              _FlowStep(
+                icon: Icons.inbox_outlined,
+                label: '问题箱',
+                value: openIssues == 0 ? '已清空' : '$openIssues 项待处理',
+                highlighted: openIssues > 0,
+                onTap: onInbox,
+              ),
+              _FlowStep(
+                icon: Icons.center_focus_strong_outlined,
+                label: '今日重点',
+                value: '$focusCount / 5',
+                highlighted: focusCount < 5,
+                onTap: onFocus,
+              ),
+              _FlowStep(
+                icon: Icons.event_available_outlined,
+                label: '今日到期',
+                value: dueCount == 0 ? '无到期' : '$dueCount 项',
+                highlighted: dueCount > 0,
+                onTap: onTasks,
+              ),
+              _FlowStep(
+                icon: Icons.auto_awesome_outlined,
+                label: '复盘',
+                value: reviewDone ? '已完成' : '未完成',
+                highlighted: !reviewDone,
+                onTap: onReview,
+              ),
+            ],
+          ),
+          if (showReviewNudge) ...[
+            const SizedBox(height: 10),
+            InkWell(
+              onTap: onReview,
+              borderRadius: BorderRadius.circular(9),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                decoration: BoxDecoration(
+                  color: AppColors.blueSoft,
+                  borderRadius: BorderRadius.circular(9),
+                ),
+                child: const Row(
+                  children: [
+                    Icon(Icons.bedtime_outlined, size: 16, color: AppColors.blue),
+                    SizedBox(width: 7),
+                    Expanded(
+                      child: Text(
+                        '今晚还没复盘。花 5 分钟收尾，再决定明天最重要的几件事。',
+                        style: TextStyle(fontSize: 11.5, color: AppColors.blue),
+                      ),
+                    ),
+                    Icon(Icons.chevron_right, size: 17, color: AppColors.blue),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _FlowStep extends StatelessWidget {
+  const _FlowStep({
+    required this.icon,
+    required this.label,
+    required this.value,
+    required this.highlighted,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final String value;
+  final bool highlighted;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = highlighted ? AppColors.blue : AppColors.muted;
+    return Material(
+      color: highlighted ? AppColors.blueSoft.withValues(alpha: 0.65) : Colors.transparent,
+      borderRadius: BorderRadius.circular(10),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(10),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+          decoration: BoxDecoration(
+            border: Border.all(
+              color: highlighted
+                  ? AppColors.blue.withValues(alpha: 0.22)
+                  : Theme.of(context).colorScheme.outlineVariant,
+            ),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 16, color: fg),
+              const SizedBox(width: 7),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(label, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
+                  Text(value, style: TextStyle(fontSize: 10.5, color: fg)),
+                ],
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../core/db/database.dart';
+import '../../core/db/repository.dart';
 import '../../core/models/domain.dart';
 import '../../core/providers.dart';
 import '../theme/app_theme.dart';
@@ -23,6 +24,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     final clock = ref.watch(clockProvider);
     final decisions = ref.watch(decisionsProvider(_date)).value ?? [];
     final review = ref.watch(dailyReviewProvider(_date)).value;
+    final weekly = ref.watch(weeklySummaryProvider(_date));
     final filled = decisions.where((d) => d.decisionText.trim().isNotEmpty).length;
     return CustomScrollView(
       slivers: [
@@ -72,6 +74,8 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
                 ),
                 const SizedBox(height: 14),
                 _ReviewSummary(filled: filled, review: review),
+                const SizedBox(height: 10),
+                _WeeklySummaryCard(summary: weekly.value, loading: weekly.isLoading),
                 const SizedBox(height: 16),
               ],
             ),
@@ -98,6 +102,12 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
                 date: _date,
                 initial: review,
               ),
+              if (review != null) ...[
+                const SizedBox(height: 12),
+                _TomorrowCandidatesCard(
+                  onGenerate: _generateTomorrowCandidates,
+                ),
+              ],
               const SizedBox(height: 30),
             ],
           ),
@@ -118,6 +128,122 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
       lastDate: DateTime(2100),
     );
     if (d != null) setState(() => _date = businessDateOf(d));
+  }
+
+  Future<void> _generateTomorrowCandidates() async {
+    final repo = ref.read(taskRepositoryProvider);
+    final tomorrow = businessDateOf(
+      DateTime.parse(_date).add(const Duration(days: 1)),
+    );
+    final candidates = await repo.tomorrowCandidates(_date);
+    if (!mounted) return;
+    if (candidates.isEmpty) {
+      await showNotice(context, '没有可带入明天的未完成任务');
+      return;
+    }
+    final selected = <String>{};
+    final chosen = await showDialog<List<Task>>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setLocal) => AlertDialog(
+          title: const Text('生成明日候选'),
+          content: SizedBox(
+            width: 560,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text(
+                    '从今天的未完成重点和到期任务中选择，最多带入 5 项。',
+                    style: TextStyle(fontSize: 12.5, color: AppColors.muted),
+                  ),
+                  const SizedBox(height: 8),
+                  for (final task in candidates)
+                    CheckboxListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      value: selected.contains(task.id),
+                      onChanged: (value) => setLocal(() {
+                        if (value == true) {
+                          selected.add(task.id);
+                        } else {
+                          selected.remove(task.id);
+                        }
+                      }),
+                      title: Text(task.title, maxLines: 2, overflow: TextOverflow.ellipsis),
+                      subtitle: task.dueDate == null
+                          ? null
+                          : Text('到期 ${task.dueDate}', style: const TextStyle(fontSize: 10.5)),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context), child: const Text('取消')),
+            FilledButton(
+              onPressed: () => Navigator.pop(
+                context,
+                candidates.where((t) => selected.contains(t.id)).toList(),
+              ),
+              child: Text('加入明日（${selected.length.clamp(0, 5)}）'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (chosen == null || chosen.isEmpty || !mounted) return;
+    var added = 0;
+    for (final task in chosen.take(5)) {
+      try {
+        await repo.addFocusTask(tomorrow, task.id);
+        added++;
+      } on StateError {
+        break;
+      }
+    }
+    if (!mounted) return;
+    await showNotice(
+      context,
+      added == 0 ? '明日重点已满 5 项' : '已加入明日候选 $added 项',
+    );
+  }
+}
+
+class _TomorrowCandidatesCard extends StatelessWidget {
+  const _TomorrowCandidatesCard({required this.onGenerate});
+  final Future<void> Function() onGenerate;
+
+  @override
+  Widget build(BuildContext context) {
+    return SectionCard(
+      color: AppColors.blueSoft.withValues(alpha: 0.45),
+      padding: const EdgeInsets.fromLTRB(16, 13, 16, 13),
+      child: Row(
+        children: [
+          const Icon(Icons.wb_twilight_outlined, size: 20, color: AppColors.blue),
+          const SizedBox(width: 10),
+          const Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('今天已收尾', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5)),
+                Text(
+                  '把今天未完成的重点或到期任务带到明天。',
+                  style: TextStyle(fontSize: 11, color: AppColors.muted),
+                ),
+              ],
+            ),
+          ),
+          FilledButton.tonalIcon(
+            onPressed: onGenerate,
+            icon: const Icon(Icons.playlist_add, size: 16),
+            label: const Text('生成明日候选'),
+          ),
+        ],
+      ),
+    );
   }
 }
 
@@ -145,6 +271,62 @@ class _ReviewSummary extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _WeeklySummaryCard extends StatelessWidget {
+  const _WeeklySummaryCard({required this.summary, required this.loading});
+  final WeeklySummary? summary;
+  final bool loading;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = summary;
+    return SectionCard(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SectionTitle('本周趋势', subtitle: '只统计已经同步到本机/服务器的记录'),
+          const SizedBox(height: 10),
+          if (loading && s == null)
+            const LinearProgressIndicator(minHeight: 3)
+          else
+            Wrap(
+              spacing: 22,
+              runSpacing: 10,
+              children: [
+                _WeekMetric(label: '完成任务', value: '${s?.completedTasks ?? 0}'),
+                _WeekMetric(
+                  label: '专注时间',
+                  value: formatDuration(s?.focusSeconds ?? 0),
+                ),
+                _WeekMetric(label: '复盘天数', value: '${s?.reviewDays ?? 0}'),
+                _WeekMetric(label: '关键决策', value: '${s?.decisions ?? 0}'),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _WeekMetric extends StatelessWidget {
+  const _WeekMetric({required this.label, required this.value});
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(value,
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+        Text(label,
+            style: const TextStyle(fontSize: 10.5, color: AppColors.muted)),
+      ],
     );
   }
 }
