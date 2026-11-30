@@ -53,5 +53,6 @@
     "MSIX test certificate trust remains blocked on the current workstation",
     "auto-deploy health-failure rollback path not exercised in production",
     "60Hz scroll, screen reader, DPI 100/150/200, Windows 10: not executed"
-  ]
+  ],
+  "source_commit": "6f8f1fcf11257abb2e3372a9918bbd3aa8b39f48"
 }
