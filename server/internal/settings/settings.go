@@ -7,20 +7,28 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"strings"
 	"time"
 
 	"github.com/t5plan/t5/server/internal/store"
 )
 
+type WorkflowStep struct {
+	ID     string `json:"id"`
+	Title  string `json:"title"`
+	Action string `json:"action"`
+}
+
 type Settings struct {
-	AIDailyLimit        int      `json:"ai_daily_limit"`
-	DailyReportEnabled  bool     `json:"daily_report_enabled"`
-	DailyReportTime     string   `json:"daily_report_time"`
-	WeeklyReportEnabled bool     `json:"weekly_report_enabled"`
-	WeeklyReportTime    string   `json:"weekly_report_time"`
-	ExcludedLists       []string `json:"excluded_lists"`
-	ExcludedEntityIDs   []string `json:"excluded_entity_ids"`
-	DefaultAIConfigID   string   `json:"default_ai_config_id,omitempty"`
+	AIDailyLimit        int            `json:"ai_daily_limit"`
+	DailyReportEnabled  bool           `json:"daily_report_enabled"`
+	DailyReportTime     string         `json:"daily_report_time"`
+	WeeklyReportEnabled bool           `json:"weekly_report_enabled"`
+	WeeklyReportTime    string         `json:"weekly_report_time"`
+	ExcludedLists       []string       `json:"excluded_lists"`
+	ExcludedEntityIDs   []string       `json:"excluded_entity_ids"`
+	DefaultAIConfigID   string         `json:"default_ai_config_id,omitempty"`
+	WorkflowSteps       []WorkflowStep `json:"workflow_steps,omitempty"`
 }
 
 type Service struct{ Store *store.Store }
@@ -34,6 +42,7 @@ func Default() Settings {
 		WeeklyReportTime:  "21:30",
 		ExcludedLists:     []string{},
 		ExcludedEntityIDs: []string{},
+		WorkflowSteps:     []WorkflowStep{},
 	}
 }
 
@@ -53,6 +62,11 @@ func (s *Service) Get(ctx context.Context) (Settings, error) {
 	return out, nil
 }
 
+var workflowActions = map[string]bool{
+	"today": true, "inbox": true, "focus": true, "tasks": true,
+	"review": true, "focus_timer": true,
+}
+
 func (s *Service) Put(ctx context.Context, in Settings) (Settings, error) {
 	if in.AIDailyLimit < 0 || in.AIDailyLimit > 1000 {
 		return Settings{}, errors.New("ai_daily_limit must be 0..1000")
@@ -65,6 +79,31 @@ func (s *Service) Put(ctx context.Context, in Settings) (Settings, error) {
 	}
 	if in.ExcludedEntityIDs == nil {
 		in.ExcludedEntityIDs = []string{}
+	}
+	// Older clients omit workflow_steps. Preserve the existing account values
+	// rather than erasing another device's custom workflow.
+	if in.WorkflowSteps == nil {
+		current, err := s.Get(ctx)
+		if err == nil {
+			in.WorkflowSteps = current.WorkflowSteps
+		}
+	}
+	if len(in.WorkflowSteps) > 20 {
+		return Settings{}, errors.New("workflow_steps must contain at most 20 steps")
+	}
+	for i := range in.WorkflowSteps {
+		step := &in.WorkflowSteps[i]
+		step.ID = strings.TrimSpace(step.ID)
+		step.Title = strings.TrimSpace(step.Title)
+		if step.ID == "" || len(step.ID) > 80 {
+			return Settings{}, errors.New("workflow step id is required and must be at most 80 characters")
+		}
+		if step.Title == "" || len([]rune(step.Title)) > 40 {
+			return Settings{}, errors.New("workflow step title is required and must be at most 40 characters")
+		}
+		if !workflowActions[step.Action] {
+			return Settings{}, errors.New("workflow step action is invalid")
+		}
 	}
 	raw, _ := json.Marshal(in)
 	_, err := s.Store.DB.ExecContext(ctx,

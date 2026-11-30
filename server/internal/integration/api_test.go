@@ -163,3 +163,42 @@ func TestOnDemandSixDigitPairingCode(t *testing.T) {
 		t.Fatalf("pairing replay status = %d", resp.StatusCode)
 	}
 }
+
+func TestSettingsWorkflowStepsRoundTrip(t *testing.T) {
+	_, ts, token := newAPI(t)
+	payload := map[string]any{
+		"timezone": "Asia/Shanghai",
+		"settings": map[string]any{
+			"ai_daily_limit":        20,
+			"daily_report_enabled":  false,
+			"daily_report_time":     "21:00",
+			"weekly_report_enabled": false,
+			"weekly_report_time":    "21:30",
+			"excluded_lists":        []string{},
+			"excluded_entity_ids":   []string{},
+			"default_ai_config_id":  "",
+			"workflow_steps": []map[string]string{
+				{"id": "default-inbox", "title": "问题箱", "action": "inbox"},
+				{"id": "custom-focus", "title": "深度工作", "action": "focus_timer"},
+				{"id": "default-review", "title": "复盘", "action": "review"},
+			},
+		},
+	}
+	resp, body := request(t, ts, token, "PUT", "/api/v1/settings", payload)
+	if resp.StatusCode != 200 {
+		t.Fatalf("put settings = %d %+v", resp.StatusCode, body)
+	}
+	resp, body = request(t, ts, token, "GET", "/api/v1/settings", nil)
+	if resp.StatusCode != 200 {
+		t.Fatalf("get settings = %d %+v", resp.StatusCode, body)
+	}
+	settings := body["settings"].(map[string]any)
+	steps := settings["workflow_steps"].([]any)
+	if len(steps) != 3 {
+		t.Fatalf("workflow steps = %+v", steps)
+	}
+	second := steps[1].(map[string]any)
+	if second["title"] != "深度工作" || second["action"] != "focus_timer" {
+		t.Fatalf("workflow step = %+v", second)
+	}
+}

@@ -11,6 +11,7 @@ import '../../core/api/api_client.dart';
 import '../../core/db/database.dart';
 import '../../core/app_info.dart';
 import '../../core/providers.dart';
+import '../../core/workflow/workflow_step.dart';
 import '../../core/updates/android_apk_installer.dart';
 import '../../core/updates/update_service.dart';
 import '../../core/sync/entity_codec.dart';
@@ -833,6 +834,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             .where((e) => e.isNotEmpty)
             .toList(),
         'default_ai_config_id': _defaultConfig ?? '',
+        'workflow_steps': [
+          for (final step in ref.read(workflowStepsProvider)) step.toJson(),
+        ],
       };
       await ref.read(apiClientProvider).putSettings(_timezone, settings);
       await ref.read(timezoneProvider.notifier).setTimezone(_timezone);

@@ -29,6 +29,7 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
   final List<Widget?> _pageCache = List<Widget?>.filled(6, null);
   StreamSubscription<List<ConnectivityResult>>? _connectivity;
   Timer? _updateTimer;
+  Timer? _workflowTimer;
   String? _lastPromptedUpdate;
 
   static const _desktopItems = [
@@ -49,10 +50,14 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
         unawaited(ref.read(desktopControllerProvider).initialize());
       }
       unawaited(ref.read(syncServiceProvider).syncNow(silent: true));
+      unawaited(ref.read(workflowStepsProvider.notifier).pullFromServer());
       unawaited(ref.read(reminderServiceProvider).rescheduleAll().catchError((_) {}));
       unawaited(_checkForUpdates());
       _updateTimer = Timer.periodic(const Duration(hours: 6), (_) {
         unawaited(_checkForUpdates());
+      });
+      _workflowTimer = Timer.periodic(const Duration(minutes: 5), (_) {
+        unawaited(ref.read(workflowStepsProvider.notifier).pullFromServer());
       });
     });
     _connectivity = Connectivity().onConnectivityChanged.listen((results) {
@@ -66,6 +71,7 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
     WidgetsBinding.instance.removeObserver(this);
     _connectivity?.cancel();
     _updateTimer?.cancel();
+    _workflowTimer?.cancel();
     super.dispose();
   }
 
@@ -73,6 +79,7 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       unawaited(ref.read(syncServiceProvider).syncNow(silent: true));
+      unawaited(ref.read(workflowStepsProvider.notifier).pullFromServer());
       unawaited(_checkForUpdates());
     }
   }

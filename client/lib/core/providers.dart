@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
@@ -26,14 +28,81 @@ final gamificationSinkProvider =
     Provider<GamificationSink>((ref) => const NoopGamificationSink());
 
 class WorkflowStepsNotifier extends Notifier<List<WorkflowStepConfig>> {
+  Timer? _pushTimer;
+  bool _pushing = false;
+  bool _pendingPush = false;
+
   @override
-  List<WorkflowStepConfig> build() =>
-      ref.read(appPreferencesProvider).workflowSteps;
+  List<WorkflowStepConfig> build() {
+    ref.onDispose(() => _pushTimer?.cancel());
+    return ref.read(appPreferencesProvider).workflowSteps;
+  }
 
   void _save(List<WorkflowStepConfig> steps) {
     if (steps.isEmpty) return;
     ref.read(appPreferencesProvider).workflowSteps = steps;
     state = List.unmodifiable(steps);
+    _pushTimer?.cancel();
+    _pushTimer = Timer(const Duration(milliseconds: 300), () {
+      unawaited(pushToServer());
+    });
+  }
+
+  Future<void> pullFromServer() async {
+    final prefs = ref.read(appPreferencesProvider);
+    final token = await prefs.readToken();
+    if (token == null || token.isEmpty) return;
+    try {
+      final remote = await ref.read(apiClientProvider).getSettings();
+      final raw = (remote['settings'] as Map?)?['workflow_steps'];
+      final steps = <WorkflowStepConfig>[];
+      if (raw is List) {
+        for (final item in raw) {
+          if (item is Map) {
+            final step = WorkflowStepConfig.fromJson(item.cast<String, dynamic>());
+            if (step.id.isNotEmpty && step.title.trim().isNotEmpty) steps.add(step);
+          }
+        }
+      }
+      if (steps.isNotEmpty) {
+        prefs.workflowSteps = steps;
+        state = List.unmodifiable(steps);
+      } else {
+        await pushToServer(remote: remote);
+      }
+    } catch (_) {
+      // Offline use must never be blocked by workflow settings sync.
+    }
+  }
+
+  Future<void> pushToServer({Map<String, dynamic>? remote}) async {
+    if (_pushing) {
+      _pendingPush = true;
+      return;
+    }
+    final prefs = ref.read(appPreferencesProvider);
+    final token = await prefs.readToken();
+    if (token == null || token.isEmpty) return;
+    _pushing = true;
+    try {
+      remote ??= await ref.read(apiClientProvider).getSettings();
+      final existing = (remote['settings'] as Map?) ?? const {};
+      final settings = Map<String, dynamic>.from(existing);
+      settings['workflow_steps'] = [for (final step in state) step.toJson()];
+      await ref.read(apiClientProvider).putSettings(
+            remote['timezone']?.toString() ?? prefs.timezone,
+            settings,
+          );
+    } catch (_) {
+      // The local workflow remains usable and will be pushed again on the
+      // next change or startup pull.
+    } finally {
+      _pushing = false;
+      if (_pendingPush) {
+        _pendingPush = false;
+        unawaited(pushToServer());
+      }
+    }
   }
 
   void reorder(int oldIndex, int newIndex) {
