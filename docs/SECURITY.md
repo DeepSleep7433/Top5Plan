@@ -50,9 +50,23 @@ python tools/security-audit.py
 该脚本扫描 Git 跟踪文件中的私钥、Cloudflare/GitHub/OpenAI 令牌、带密码的 URL、
 非占位符的密码/密钥赋值和 PFX/JKS 文件；失败时只输出文件与行号，不输出密钥值。
 
+服务器侧巡检：
+
+```bash
+sudo bash /opt/t5/app/deploy/scripts/server-security-check.sh
+```
+
+检查范围包括 root 下遗留账号记录、旧备份、部署目录中的 PFX/JKS、运行凭据权限，
+以及 `/opt`、`/etc`、`/srv`、`/root` 下 world-readable 的 `.env`/凭据文件。
+
 ## 服务器清理记录（2026-11-30）
 
 - 已删除服务器 root 下的 1Panel/运维账号明文记录、旧备份、旧 Gitea/Caddy 配置备份、
   旧 SSH 私钥和测试设备/配对码产物。
+- 已删除 Uptime Kuma 一次性 setup 脚本和 npm/pnpm 缓存；这些文件含明文登录参数或
+  第三方测试凭据样例。
+- Palworld、Palworld Dashboard 和 Palworld 控制面板的密码已从 world-readable
+  Compose/systemd 配置移入 root-only `.env` / `EnvironmentFile`；RCON、Minecraft
+  和 PalWorldSettings 配置文件已收紧为 600。
 - 必需的运行凭据继续保留在 root-only 配置中；没有删除运行中的数据库/服务密码。
 - T5 部署目录不包含 PFX/JKS、SQLite 备份、测试令牌或本机签名密码。

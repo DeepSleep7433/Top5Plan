@@ -120,6 +120,12 @@ python tools/security-audit.py
 该检查失败时不得提交或推送。PFX/JKS/keystore、`key.properties`、生产 `.env`、
 设备令牌、配对码、Cloudflare/GitHub/OpenAI Token 都不能进入 Git。
 
+部署到 HK 后运行：
+
+```bash
+sudo bash /opt/t5/app/deploy/scripts/server-security-check.sh
+```
+
 ### Windows 安装包
 
 ```powershell

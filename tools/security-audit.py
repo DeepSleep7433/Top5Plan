@@ -23,12 +23,6 @@ FORBIDDEN_TRACKED_SUFFIXES = {".pfx", ".p12", ".jks", ".keystore"}
 KNOWN_FORBIDDEN_LITERALS = (
     "t5msix2026",
     "t5test2026",
-    "PalAdmin-HK2026",
-    "PZPanel-HK2026",
-    "Umami-HK-2026",
-    "Kuma-HK-2026",
-    "PalDash-HK2026",
-    "PZAdmin",
 )
 PATTERNS = [
     ("private-key", re.compile(r"-----BEGIN (?:OPENSSH|RSA|EC|PRIVATE) KEY-----")),
