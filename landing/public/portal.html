@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="robots" content="noindex,nofollow,noarchive" />
+  <title>Control Room</title>
+  <style>
+    :root{--bg:#0d0f0e;--panel:#151917;--line:#2a312d;--text:#e9efe9;--muted:#8c998f;--green:#79e09c;--amber:#f3b35b;--red:#ff6b6b}
+    *{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 80% -10%,#1d2a22 0,transparent 45%),var(--bg);color:var(--text);font:14px/1.6 "SF Pro Text","PingFang SC","Microsoft YaHei",sans-serif;min-height:100vh}
+    a{color:inherit;text-decoration:none}.wrap{max-width:1080px;margin:0 auto;padding:64px 24px}
+    .top{display:flex;justify-content:space-between;align-items:end;border-bottom:1px solid var(--line);padding-bottom:24px;margin-bottom:32px}
+    .eyebrow{font-size:10px;letter-spacing:.25em;color:var(--green);text-transform:uppercase}.top h1{font-size:clamp(36px,6vw,64px);line-height:1;margin:10px 0 0;font-weight:500;letter-spacing:-.05em}
+    .clock{font:11px/1.7 ui-monospace,monospace;color:var(--muted);text-align:right}.grid{display:grid;grid-template-columns:repeat(12,1fr);gap:14px}
+    .card{grid-column:span 4;background:linear-gradient(180deg,rgba(255,255,255,.025),transparent),var(--panel);border:1px solid var(--line);border-radius:14px;padding:22px;min-height:170px;transition:.25s}
+    .card:hover{transform:translateY(-3px);border-color:#465249}.card.wide{grid-column:span 6}.card.full{grid-column:span 12}
+    .card .label{font-size:10px;letter-spacing:.18em;color:var(--muted);text-transform:uppercase}.card h2{font-size:21px;font-weight:500;margin:14px 0 8px;letter-spacing:-.02em}
+    .card p{color:var(--muted);font-size:12px;margin:0}.arrow{float:right;color:var(--green);font-size:18px}
+    .status{display:flex;align-items:center;gap:8px;margin-top:20px;font-size:11px;color:var(--muted)}.status i{width:7px;height:7px;border-radius:50%;background:#555}
+    .status.ok i{background:var(--green);box-shadow:0 0 10px rgba(121,224,156,.45)}.status.bad i{background:var(--red)}.status.warn i{background:var(--amber)}
+    .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:20px}.stat{border:1px solid var(--line);border-radius:10px;padding:14px}.stat b{display:block;font-size:24px;font-weight:500}.stat span{font-size:9px;letter-spacing:.12em;color:var(--muted)}
+    .note{grid-column:span 12;border-left:2px solid var(--amber);background:rgba(243,179,91,.06);padding:16px 18px;border-radius:0 10px 10px 0;color:#c8bda9;font-size:12px}
+    @media(max-width:800px){.card,.card.wide{grid-column:span 12}.stats{grid-template-columns:repeat(2,1fr)}.top{display:block}.clock{text-align:left;margin-top:14px}}
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header class="top">
+      <div><div class="eyebrow">private control room</div><h1>管理端 · 控制台</h1></div>
+      <div class="clock" id="clock">--</div>
+    </header>
+    <section class="grid">
+      <a class="card" href="/drive/" target="_blank" rel="noreferrer">
+        <span class="arrow">↗</span><div class="label">storage / filebrowser</div>
+        <h2>文件云盘</h2>
+        <p>上传截图、视频、教程与备份。独立账号认证。</p>
+        <div class="status" data-check="drive"><i></i><span>检查中</span></div>
+      </a>
+      <a class="card" href="/git/" target="_blank" rel="noreferrer">
+        <span class="arrow">↗</span><div class="label">code / gitea</div>
+        <h2>代码仓库</h2>
+        <p>私有 Git 仓库、提交历史与 SSH 推送。</p>
+        <div class="status" data-check="git"><i></i><span>检查中</span></div>
+      </a>
+      <a class="card" href="/t5/" target="_blank" rel="noreferrer">
+        <span class="arrow">↗</span><div class="label">focus / t5 plan</div>
+        <h2>专注系统</h2>
+        <p>五件事、同步与个人决策记录。</p>
+        <div class="status" data-check="t5"><i></i><span>检查中</span></div>
+      </a>
+      <div class="card wide">
+        <div class="label">service monitor</div>
+        <h2>站点健康</h2>
+        <p>浏览器每 30 秒检查一次公开端点。</p>
+        <div class="stats">
+          <div class="stat"><b id="okCount">--</b><span>正常</span></div>
+          <div class="stat"><b id="badCount">--</b><span>异常</span></div>
+          <div class="stat"><b id="latency">--</b><span>延迟 ms</span></div>
+          <div class="stat"><b id="checkedAt">--</b><span>最近检查</span></div>
+        </div>
+      </div>
+      <div class="card wide">
+        <div class="label">security / edge</div>
+        <h2>安全边界</h2>
+        <p>Cloudflare 边缘防护 + 源站认证 + 访问日志。里站不对外索引，公开面只提供静态博客。</p>
+        <div class="status"><i style="background:var(--green)"></i><span>公开面静态 · 里站独立认证</span></div>
+      </div>
+      <div class="note">提示：文件云盘、Git 与专注系统各自有独立登录。请勿在公开页面暴露里站路径或账号信息。</div>
+    </section>
+  </main>
+  <script>
+    const checks = {
+      drive: { url: '/drive/health', ok: [200, 301, 302, 401, 403] },
+      git: { url: '/git/api/healthz', ok: [200] },
+      t5: { url: '/t5/readyz', ok: [200] },
+    };
+    const els = [...document.querySelectorAll('[data-check]')];
+    async function check(el) {
+      const cfg = checks[el.dataset.check];
+      const started = performance.now();
+      try {
+        const ctrl = new AbortController();
+        setTimeout(() => ctrl.abort(), 8000);
+        const res = await fetch(cfg.url, { cache: 'no-store', signal: ctrl.signal, credentials: 'omit' });
+        const ok = cfg.ok.includes(res.status);
+        el.className = 'status ' + (ok ? 'ok' : 'bad');
+        el.querySelector('span').textContent = `${ok ? '正常' : '异常'} · ${res.status} · ${Math.round(performance.now() - started)}ms`;
+        return { ok, ms: performance.now() - started };
+      } catch (error) {
+        el.className = 'status bad';
+        el.querySelector('span').textContent = '不可达';
+        return { ok: false, ms: 0 };
+      }
+    }
+    async function refresh() {
+      const results = await Promise.all(els.map(check));
+      const ok = results.filter((r) => r.ok).length;
+      document.getElementById('okCount').textContent = ok;
+      document.getElementById('badCount').textContent = results.length - ok;
+      document.getElementById('latency').textContent = Math.round(results.reduce((a, b) => a + b.ms, 0) / results.length || 0);
+      document.getElementById('checkedAt').textContent = new Date().toLocaleTimeString('zh-CN', { hour12: false });
+    }
+    function tick() {
+      document.getElementById('clock').innerHTML = new Date().toLocaleString('zh-CN', { hour12: false }) + '<br>UTC ' + new Date().toISOString().slice(11, 19);
+    }
+    tick(); setInterval(tick, 1000); refresh(); setInterval(refresh, 30000);
+  </script>
+</body>
+</html>

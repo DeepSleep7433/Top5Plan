@@ -16,6 +16,7 @@
 client/                 Flutter Windows + Android 客户端
 server/                 Go 服务、迁移、OpenAPI
 deploy/                 Docker Compose、Caddy、备份脚本、.env.example
+landing/                t5plan.com 官网与下载页 React/Vite 源码
 docs/                   可行性、架构、同步协议、部署、使用、测试、性能、状态
 release/                打包产物（Windows EXE/MSIX/便携包、Android APK、服务端二进制）
 signing/                MSIX 测试证书（非生产证书）
@@ -59,7 +60,7 @@ docker compose exec t5d /app/t5d pair
 3. 本地增删改立即落 SQLite；约 2 秒后合并推送，前台每 30 秒检查远端。
 4. 关闭 Windows 主窗口默认驻留托盘；托盘菜单可打开、快速记录、暂停同步、彻底退出。
 
-构建说明见 [docs/BUILD.md](docs/BUILD.md)。Windows 可安装 EXE：`release/1.0.0/windows/t5-setup-1.0.0-x64.exe`；MSIX 测试签名包在部分机器上可能受信任链限制。
+构建说明见 [docs/BUILD.md](docs/BUILD.md)。Windows 可安装 EXE：`release/1.1.0/windows/t5-setup-1.1.0-x64.exe`；Android/Windows 更新公告与下载页见 `https://t5plan.com/download/`。
 
 ## 功能范围
 

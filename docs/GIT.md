@@ -70,3 +70,30 @@ git push origin main --tags
 约 2 分钟内发现新提交，执行数据库备份、Docker 构建、启动迁移、健康检查和失败回滚。
 Git 推送只更新服务端；Windows/Android 安装包与更新公告需另用
 `packaging/publish-hk.ps1` 发布。完整流程见 [HK_DEPLOYMENT.md](HK_DEPLOYMENT.md)。
+
+## 双仓库同步（Gitea + GitHub）
+
+T5 主工程同时维护两个远端：
+
+- `origin`：私有 Gitea `gitea-hk:Miyu/Top5Plan.git`
+- `github`：公开 GitHub `https://github.com/DeepSleep7433/Top5Plan.git`
+
+`origin` 已配置两个 push URL，因此正常执行：
+
+```bash
+git push origin main
+```
+
+会同时推送到 Gitea 和 GitHub。建议每次推送后运行：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\sync-git.ps1 -Tags
+```
+
+脚本会推送当前 `main`、可选推送全部标签，并分别拉取 `origin/main` 与
+`github/main` 校验三个提交哈希一致。以后所有提交、标签和发布相关代码都必须同时
+同步两个仓库，不能只推 Gitea。
+
+官网 `t5plan.com` 的 React/Vite 源码已纳入主工程的 `landing/` 目录；构建产物、
+`node_modules`、Cloudflare Token 和包含生产 SSO 密钥的 `functions/login.js`
+不进入仓库。
