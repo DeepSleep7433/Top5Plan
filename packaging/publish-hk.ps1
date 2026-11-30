@@ -26,12 +26,14 @@ if ([string]::IsNullOrWhiteSpace($Notes)) {
     $Notes = "T5 v$version：修复与优化同步、更新检查和移动端安装体验。"
 }
 $windows = Join-Path $root "release\$version\windows\t5-setup-$version-x64.exe"
+$portable = Join-Path $root "release\$version\windows\t5-windows-release-portable.zip"
 $apk = Join-Path $root "release\$version\android\t5-plan-android-release-test.apk"
-foreach ($f in @($windows, $apk)) {
+foreach ($f in @($windows, $portable, $apk)) {
     if (-not (Test-Path $f)) { throw "Missing release artifact: $f" }
 }
 
 $winSha = (Get-FileHash $windows -Algorithm SHA256).Hash.ToLowerInvariant()
+$portableSha = (Get-FileHash $portable -Algorithm SHA256).Hash.ToLowerInvariant()
 $apkSha = (Get-FileHash $apk -Algorithm SHA256).Hash.ToLowerInvariant()
 $remoteDir = "/var/www/t5/downloads/$version"
 $baseUrl = "https://hmsmiyu.com/t5/dl/$version"
@@ -41,12 +43,15 @@ Write-Host "Uploading v$version artifacts to ${SshHost}:$remoteDir"
 if ($LASTEXITCODE -ne 0) { throw 'ssh mkdir failed' }
 & scp -i $SshKey $windows "${SshHost}:$remoteDir/"
 if ($LASTEXITCODE -ne 0) { throw 'scp Windows installer failed' }
+& scp -i $SshKey $portable "${SshHost}:$remoteDir/"
+if ($LASTEXITCODE -ne 0) { throw 'scp Windows portable ZIP failed' }
 & scp -i $SshKey $apk "${SshHost}:$remoteDir/"
 if ($LASTEXITCODE -ne 0) { throw 'scp Android APK failed' }
 
 $sumFile = Join-Path ([System.IO.Path]::GetTempPath()) "SHA256SUMS-$version.txt"
 @(
     "$winSha  t5-setup-$version-x64.exe"
+    "$portableSha  t5-windows-release-portable.zip"
     "$apkSha  t5-plan-android-release-test.apk"
 ) | Set-Content -Path $sumFile -Encoding ASCII
 & scp -i $SshKey $sumFile "${SshHost}:$remoteDir/SHA256SUMS.txt"
@@ -97,5 +102,6 @@ if (-not $SkipPublish) {
     if ($LASTEXITCODE -ne 0) { throw 'publishing update announcements failed' }
 }
 Write-Host "windows=$windows sha256=$winSha"
+Write-Host "portable=$portable sha256=$portableSha"
 Write-Host "android=$apk sha256=$apkSha"
 Write-Host "downloads=$baseUrl"

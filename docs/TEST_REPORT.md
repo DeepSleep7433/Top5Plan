@@ -146,6 +146,7 @@ flutter test test/real_server_sync_test.dart
 | 公网 Windows 安装包 | 通过 | 下载 13,451,438 字节，SHA-256 与公告一致 |
 | 更新公告 | 通过 | 1.0.0 查询返回 `update_available=true`，1.1.0 查询返回 false；Windows/Android 均有 HTTPS URL 与 SHA-256 |
 | 公开下载页 | 通过 | `https://hmsmiyu.com/t5/dl/` 返回 200 并列出 v1.1.0 安装包 |
+| t5plan.com 下载页 | 通过 | Cloudflare Pages 项目 `t5plan` 已部署 1.1.0 页面；安装包直链指向 HK；旧 `/apk` 返回 302 到完整 APK |
 
 ## 9. 未通过的工程目标
 

@@ -229,7 +229,43 @@ MYSQL_HOST=127.0.0.1 \
 恢复必须先恢复到独立数据库，完成行数、generation 和客户端 bootstrap 验证后才能
 替换生产卷。T5 不提供就地覆盖恢复的自动化脚本。
 
-## 8. 故障排查
+## 8. t5plan.com 官网与下载页
+
+`t5plan.com` 不是 HK 源站 Caddy 的站点，而是 Cloudflare Pages 项目 `t5plan` 的静态站。
+HK 服务器负责运行 T5 API/数据库，并提供安装包直链：
+
+```text
+t5plan.com /download/        Cloudflare Pages 静态下载页
+        │ 点击下载
+        ▼
+hmsmiyu.com/t5/dl/1.1.0/     HK 服务器 Caddy 公共只读下载目录
+```
+
+这样可以避开 Cloudflare Pages 单文件大小限制，Android APK 不再需要拆分为
+`part1..part4`。旧的 `/apk` 入口已通过 `_redirects` 和静态页跳到 HK 直链。
+
+更新官网源码与部署：
+
+```powershell
+cd E:\Maintainness\camouflage-site
+npm run build
+$env:CLOUDFLARE_API_TOKEN = Get-Content E:\Maintainness\cf_pages_token.txt -Raw
+$env:CLOUDFLARE_ACCOUNT_ID = '114f9602cd5db1fa2616f7fa95c769f9'
+npx wrangler pages deploy dist --project-name t5plan --branch main
+```
+
+部署后核验：
+
+```bash
+curl -fsS https://t5plan.com/download/ | grep -o 'assets/index-[^"]*'
+curl -I https://t5plan.com/apk
+curl -I https://hmsmiyu.com/t5/dl/1.1.0/t5-plan-android-release-test.apk
+```
+
+当前下载页已指向 `1.1.0`：Windows EXE、Windows 便携 ZIP、Android APK 均从 HK
+服务器 HTTPS 直链下载，SHA-256 校验文件也在同一目录。
+
+## 9. 故障排查
 
 | 现象 | 检查 |
 | --- | --- |
@@ -241,7 +277,7 @@ MYSQL_HOST=127.0.0.1 \
 | MySQL 未启动 | `docker compose ... ps`；自动部署不会删除 `t5_mysql_data` |
 | 下载 403/404 | 文件权限应为 `caddy:caddy 644`，路径在 `/var/www/t5/downloads` 下 |
 
-## 9. 当前限制
+## 10. 当前限制
 
 - Windows EXE 与 Android APK 仍为测试签名/未签名构建，正式分发前应替换为生产签名。
 - Android 应用内安装的系统安装器交互尚未在真实手机验证。
