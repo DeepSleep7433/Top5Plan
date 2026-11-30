@@ -38,6 +38,10 @@ export T5_ENV_FILE="$ENV_FILE"
 export T5_VERSION
 export GIT_SSH_COMMAND="ssh -i /etc/t5/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
 
+compose() {
+  docker compose --project-directory "$REPO_DIR/deploy" --env-file "$ENV_FILE" --profile bundled-db "$@"
+}
+
 cd "$REPO_DIR"
 log "fetching $GIT_REMOTE/$GIT_BRANCH"
 git fetch --prune "$GIT_REMOTE" "$GIT_BRANCH"
@@ -48,7 +52,7 @@ if [ "$REMOTE_SHA" = "$CURRENT_SHA" ]; then
   log "already current at $CURRENT_SHA"
   if ! curl -fsS --max-time 5 http://127.0.0.1:8080/readyz >/dev/null; then
     log "source is current but t5d is unhealthy; restarting existing image"
-    docker compose --env-file "$ENV_FILE" --profile bundled-db up -d --no-build --no-deps t5d
+    compose up -d --no-build --no-deps t5d
   fi
   exit 0
 fi
@@ -67,10 +71,10 @@ log "target app version: $T5_VERSION"
 
 # Keep a consistent pre-deploy database backup. Migrations are forward-only,
 # so this is the recovery point if an incompatible schema change is shipped.
-if docker compose --env-file "$ENV_FILE" --profile bundled-db ps mysql 2>/dev/null | grep -q 'Up'; then
+if compose ps mysql 2>/dev/null | grep -q 'Up'; then
   BACKUP_FILE="$BACKUP_DIR/t5-pre-deploy-$STAMP.sql.gz"
   log "backing up MySQL to $BACKUP_FILE"
-  if docker compose --env-file "$ENV_FILE" --profile bundled-db exec -T mysql sh -c \
+  if compose exec -T mysql sh -c \
       'exec mysqldump --single-transaction --quick --routines --triggers --events --set-gtid-purged=OFF --default-character-set=utf8mb4 -uroot -p"$MYSQL_ROOT_PASSWORD" "$MYSQL_DATABASE"' \
       | gzip -9 > "$BACKUP_FILE"; then
     sha256sum "$BACKUP_FILE" > "$BACKUP_FILE.sha256"
@@ -97,7 +101,7 @@ git reset --hard "$REMOTE_SHA"
 git clean -fd
 
 log "building t5d $T5_VERSION"
-if ! docker compose --env-file "$ENV_FILE" --profile bundled-db build t5d; then
+if ! compose build t5d; then
   log "build failed; source checkout remains at $REMOTE_SHA but running image is unchanged"
   printf '{"status":"build_failed","commit":"%s","previous_commit":"%s","version":"%s","time":"%s"}\n' \
     "$REMOTE_SHA" "$CURRENT_SHA" "$T5_VERSION" "$STAMP" > "$STATE_DIR/state.json"
@@ -105,7 +109,7 @@ if ! docker compose --env-file "$ENV_FILE" --profile bundled-db build t5d; then
 fi
 
 log "recreating t5d"
-docker compose --env-file "$ENV_FILE" --profile bundled-db up -d --no-build --no-deps t5d
+compose up -d --no-build --no-deps t5d
 
 healthy=0
 for _ in $(seq 1 $((HEALTH_TIMEOUT_SECONDS / 2))); do
@@ -121,7 +125,7 @@ if [ "$healthy" != "1" ]; then
   log "health check failed for $REMOTE_SHA; starting rollback"
   if [ "$HAVE_PREVIOUS_IMAGE" = "1" ]; then
     docker tag t5-t5d:previous t5-t5d:latest
-    docker compose --env-file "$ENV_FILE" --profile bundled-db up -d --no-build --no-deps --force-recreate t5d || true
+    compose up -d --no-build --no-deps --force-recreate t5d || true
     for _ in $(seq 1 30); do
       status=$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$CONTAINER" 2>/dev/null || true)
       [ "$status" = "healthy" ] && break
