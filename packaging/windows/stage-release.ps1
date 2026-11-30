@@ -5,7 +5,13 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
-$releaseDir = Join-Path $root 'release\1.0.0\windows'
+$pubspec = Get-Content (Join-Path $root 'client\pubspec.yaml') -Raw
+if ($pubspec -notmatch '(?m)^version:\s*([0-9]+\.[0-9]+\.[0-9]+)\+([0-9]+)\s*$') {
+    throw 'Cannot parse client version from client/pubspec.yaml'
+}
+$version = $Matches[1]
+$buildNumber = $Matches[2]
+$releaseDir = Join-Path $root "release\$version\windows"
 $sourceDir = Join-Path $root 'client\build\windows\x64\runner\Release'
 $stageDir = Join-Path $root 'build\windows-installer-payload'
 
@@ -43,9 +49,11 @@ if (-not $InnoSetupCompiler) {
 if (-not (Test-Path $InnoSetupCompiler)) {
     throw "Inno Setup compiler not found: $InnoSetupCompiler"
 }
-& $InnoSetupCompiler "/O$releaseDir" (Join-Path $PSScriptRoot 't5.iss')
+& $InnoSetupCompiler "/O$releaseDir" "/DMyAppVersion=$version" (Join-Path $PSScriptRoot 't5.iss')
 if ($LASTEXITCODE -ne 0) {
     throw "Inno Setup compiler failed with exit code $LASTEXITCODE"
 }
+Write-Output "version=$version"
+Write-Output "build=$buildNumber"
 Write-Output "portable=$portable"
-Write-Output "installer=$releaseDir\t5-setup-1.0.0-x64.exe"
+Write-Output "installer=$releaseDir\t5-setup-$version-x64.exe"

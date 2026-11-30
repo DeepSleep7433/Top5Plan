@@ -3,10 +3,12 @@
 ; production code-signed release.
 
 #define MyAppName "T5 决策与待办"
-#define MyAppVersion "1.0.0"
+#ifndef MyAppVersion
+#define MyAppVersion "1.1.0"
+#endif
 #define MyAppPublisher "T5Plan"
 #define MyAppExeName "t5_plan.exe"
-#define MyAppId "{{5A31A0A4-3F8A-4E35-9E57-48F1E5D5C0B2}"
+#define MyAppId "{{5A31A0A4-3F8A-4E35-9E57-48F1E5D5C0B2}}"
 
 [Setup]
 AppId={#MyAppId}
@@ -14,7 +16,7 @@ AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppVerName={#MyAppName} {#MyAppVersion}
 AppPublisher={#MyAppPublisher}
-VersionInfoVersion=1.0.0.0
+VersionInfoVersion=1.1.0.0
 VersionInfoProductName={#MyAppName}
 VersionInfoDescription=T5 personal decision and todo application
 DefaultDirName={localappdata}\Programs\T5
@@ -23,8 +25,8 @@ DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
-OutputDir=..\..\release\1.0.0\windows
-OutputBaseFilename=t5-setup-1.0.0-x64
+OutputDir=..\..\release\{#MyAppVersion}\windows
+OutputBaseFilename=t5-setup-{#MyAppVersion}-x64
 SetupIconFile=..\..\client\assets\t5.ico
 UninstallDisplayIcon={app}\{#MyAppExeName}
 Compression=lzma2/ultra64

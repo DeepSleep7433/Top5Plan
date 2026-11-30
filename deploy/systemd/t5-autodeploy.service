@@ -1,0 +1,11 @@
+[Unit]
+Description=T5 HK server deployment sync
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/t5/app/deploy/scripts/auto-deploy.sh
+User=root
+Nice=10
+TimeoutStartSec=15min

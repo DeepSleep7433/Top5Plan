@@ -5,9 +5,11 @@ services:
     build:
       context: ../server
       dockerfile: Dockerfile
+      args:
+        VERSION: ${T5_VERSION:-dev}
     restart: unless-stopped
     env_file:
-      - .env
+      - ${T5_ENV_FILE:-.env}
     environment:
       T5_ADDR: ":8080"
     ports:
@@ -41,6 +43,8 @@ services:
       MYSQL_USER: ${MYSQL_USER:-t5}
       MYSQL_PASSWORD: ${MYSQL_PASSWORD:?set MYSQL_PASSWORD in .env}
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set MYSQL_ROOT_PASSWORD in .env}
+    env_file:
+      - ${T5_ENV_FILE:-.env}
     volumes:
       - mysql_data:/var/lib/mysql
     healthcheck:

@@ -163,7 +163,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               controller: _baseUrl,
               decoration: const InputDecoration(
                 labelText: '服务器地址',
-                hintText: 'https://your-server.example.com',
+                hintText: 'https://hmsmiyu.com/t5',
                 helperText: '生产环境必须使用 HTTPS；客户端不会直接连接 MySQL',
               ),
             ),

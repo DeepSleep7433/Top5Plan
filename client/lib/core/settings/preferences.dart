@@ -4,6 +4,8 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 
+import '../app_info.dart';
+
 class AppPreferences {
   AppPreferences(this._prefs, this._secure);
   final SharedPreferences _prefs;
@@ -29,7 +31,7 @@ class AppPreferences {
     return AppPreferences(prefs, const FlutterSecureStorage());
   }
 
-  String get baseUrl => _prefs.getString(_kBaseUrl) ?? 'http://127.0.0.1:8080';
+  String get baseUrl => _prefs.getString(_kBaseUrl) ?? defaultServerBaseUrl;
   set baseUrl(String v) => _prefs.setString(_kBaseUrl, v.trim());
 
   String get deviceName {

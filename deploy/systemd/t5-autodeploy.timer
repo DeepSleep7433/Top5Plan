@@ -1,0 +1,12 @@
+[Unit]
+Description=Check the private Gitea main branch every two minutes
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=2min
+AccuracySec=15s
+Unit=t5-autodeploy.service
+Persistent=true
+
+[Install]
+WantedBy=timers.target
