@@ -19,8 +19,8 @@ const steps = [
 const downloads = [
   {
     name: 'Windows 安装包',
-    file: 't5-setup-1.3.0-x64.exe',
-    url: '/downloads/t5-setup-1.3.0-x64.exe',
+    file: 't5-setup-1.4.0-x64.exe',
+    url: '/downloads/t5-setup-1.4.0-x64.exe',
     meta: 'Windows 10 1809+ · x64 · 12.8 MB',
     note: '推荐。免管理员权限，含 app-local VC++ 运行库。测试构建未签名，SmartScreen 可能提示未知发布者。',
     primary: true,
@@ -143,7 +143,7 @@ function Hero() {
       <div className="orb orb-a" aria-hidden="true" />
       <div className="orb orb-b" aria-hidden="true" />
       <div className="hero-copy">
-        <p className="eyebrow"><span className="dot" /> 个人决策与待办系统 · v1.3.0</p>
+        <p className="eyebrow"><span className="dot" /> 个人决策与待办系统 · v1.4.0</p>
         <h1>
           每天，<br />
           <em>只做五件事。</em>
@@ -166,7 +166,7 @@ function Hero() {
         <div className="card-top">
           <span className="traffic"><i /><i /><i /></span>
           <span>today.focus</span>
-          <span className="live">V1.3.0</span>
+          <span className="live">V1.4.0</span>
         </div>
         <div className="focus-head">
           <p>2026 / 11 / 16 · 周日</p>
@@ -261,7 +261,7 @@ function DownloadBand() {
       </div>
       <div className="download-preview" data-reveal>
         <span>LATEST RELEASE</span>
-        <strong>1.3.0</strong>
+        <strong>1.4.0</strong>
         <p>2026.11.30</p>
         <div><i /> Windows x64</div>
         <div><i /> Android 8.0+</div>
@@ -316,7 +316,7 @@ function About() {
         <p>它离线优先、可恢复、低噪音。Windows 与 Android 共用同一套本地数据模型，服务端负责同步、AI 与版本公告。</p>
       </div>
       <div className="about-panel" data-reveal>
-        <div className="about-row"><span>版本</span><b>1.3.0 / 2026.11.30</b></div>
+        <div className="about-row"><span>版本</span><b>1.4.0 / 2026.11.30</b></div>
         <div className="about-row"><span>平台</span><b>Windows · Android</b></div>
         <div className="about-row"><span>架构</span><b>Flutter + Go + MySQL</b></div>
         <div className="about-row"><span>原则</span><b>离线优先 · 可恢复 · 低噪音</b></div>
@@ -354,7 +354,7 @@ function DownloadPage() {
     <main className="download-page">
       <section className="download-hero">
         <div className="download-hero-copy" data-reveal>
-          <p className="eyebrow"><span className="dot" /> TOP5PLAN / RELEASE 1.3.0</p>
+          <p className="eyebrow"><span className="dot" /> TOP5PLAN / RELEASE 1.4.0</p>
           <h1>下载。<br /><em>然后开始。</em></h1>
           <p className="lede">选择你的平台。当前为测试构建，未使用正式商业代码签名；安装前请确认你理解对应说明。</p>
           <div className="download-meta">
@@ -365,7 +365,7 @@ function DownloadPage() {
         </div>
         <div className="download-hero-card" data-reveal>
           <span>LATEST</span>
-          <strong>v1.3.0</strong>
+          <strong>v1.4.0</strong>
           <p>production sync & updates</p>
           <div><i /> Windows x64</div>
           <div><i /> Android APK</div>
@@ -375,11 +375,11 @@ function DownloadPage() {
 
       <section className="release-strip">
         <div data-reveal>
-          <p className="kicker">/ RELEASE 1.3.0</p>
+          <p className="kicker">/ RELEASE 1.4.0</p>
           <h2>Windows 与 Android，<br />同步与更新正式可用。</h2>
-          <p>Release 1.3.0 提供 Windows 安装包与 Android APK。Windows 为 per-user 安装，不需要管理员权限；Android 为测试签名包，安装前需允许“安装未知应用”。下载会通过 HTTPS 安全跳转到发布文件。</p>
+          <p>Release 1.4.0 提供 Windows 安装包与 Android APK。Windows 为 per-user 安装，不需要管理员权限；Android 为测试签名包，安装前需允许“安装未知应用”。下载会通过 HTTPS 安全跳转到发布文件。</p>
           <div className="release-actions">
-            <a className="btn primary" href="/downloads/t5-setup-1.3.0-x64.exe" download>Windows 安装包 <span>↓</span></a>
+            <a className="btn primary" href="/downloads/t5-setup-1.4.0-x64.exe" download>Windows 安装包 <span>↓</span></a>
             <a className="btn quiet" href="/downloads/t5-plan-android-release-test.apk" download>Android APK <span>↓</span></a>
           </div>
         </div>
