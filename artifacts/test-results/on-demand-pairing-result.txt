@@ -1,1 +1,0 @@
-{'device': 'Second Pairing Test', 'platform': 'windows', 'has_token': True}

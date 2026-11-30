@@ -19,10 +19,12 @@ server/t5d
 server/t5d.exe
 *.log
 
-# Local secrets / test runtime
+# Local secrets / signing material
 .env
 *.pfx
-!signing/T5Plan-Test.pfx
+*.p12
+*.jks
+*.keystore
 client/android/key.properties
 
 # OS / editor

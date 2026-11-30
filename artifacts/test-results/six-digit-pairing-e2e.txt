@@ -1,7 +1,0 @@
-Server: final release/1.0.0/server/t5d-windows-amd64.exe against MySQL 8.4.6
-CLI pair returned 6-digit code "533395" with expires_at ~29s ahead.
-POST /api/v1/devices/pair with pairing_code succeeded once.
-Authenticated POST /api/v1/devices/pairing-code returned:
-  code_length=6, expires_in_seconds=29, pairing_code=645138 (test instance)
-Second device paired using the on-demand code; device token returned only to the client.
-Raw device token was not retained in repository artifacts.

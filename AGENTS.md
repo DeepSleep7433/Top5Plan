@@ -111,6 +111,15 @@ flutter build apk --release --no-pub
 如果本机 `pwsh` 别名返回 `Access is denied`，使用 PowerShell/cmd 并从 PATH 中移除
 `WindowsApps` 后再调用 `flutter.bat`，不要删除 Flutter 缓存或修改应用代码来规避。
 
+### 安全检查
+
+```bash
+python tools/security-audit.py
+```
+
+该检查失败时不得提交或推送。PFX/JKS/keystore、`key.properties`、生产 `.env`、
+设备令牌、配对码、Cloudflare/GitHub/OpenAI Token 都不能进入 Git。
+
 ### Windows 安装包
 
 ```powershell
@@ -298,7 +307,7 @@ HTTPS 下载 → .part 文件 → 流式 SHA-256 → 匹配后 FileProvider → 
 
 - 禁止把 `hmsmiyu.com` 作为 `t5plan.com` 下载页的可见下载域名。
 - 禁止恢复 Linux/macOS 占位下载卡片，除非真的发布对应平台安装包。
-- 禁止提交 Cloudflare Token、SSO Secret、真实设备令牌、生产数据库密码。
+- 禁止提交 Cloudflare Token、SSO Secret、真实设备令牌、生产数据库密码、PFX/JKS 签名材料。
 - 禁止修改已发布迁移或绕过 SHA-256。
 - 禁止只推一个 Git 仓库。
 - 禁止把未验证的真机安装、真实 AI 调用、MSIX 安装或自动回滚描述为已通过。

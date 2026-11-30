@@ -47,10 +47,9 @@ cd client
 dart run msix:create `
   --build-windows false `
   --certificate-path ..\signing\T5Plan-Test.pfx `
-  --certificate-password t5msix2026 `
+  --certificate-password <PFX_PASSWORD> `
   --install-certificate false `
-  --output-path ..
-elease.0.0\windows
+  --output-path ..\release\1.0.0\windows
 ```
 
 产物：`release/1.0.0/windows/t5_plan.msix`。应用身份：
@@ -87,14 +86,12 @@ cd client
 flutter build apk --release
 ```
 
-本项目使用测试签名材料：
+本项目使用测试签名材料，但签名私钥和密码 **不进入 Git 仓库**：
 
-- Keystore：`client/android/signing/t5-release-test.jks`
-- 测试密码：store/key 均为 `t5test2026`，alias `t5`
-- 配置：`client/android/key.properties`（测试构建；示例见 `key.properties.example`）
-- 密码仅用于测试包，不可用于正式发布。
-
-正式签名：创建自己的 keystore，复制 `key.properties.example` 为 `key.properties`，替换路径与密码后重新构建；不要把正式密码提交到源码仓库。
+- Keystore：保存在本机受控目录，`.jks` 已被 `.gitignore` 排除。
+- 配置：`client/android/key.properties`（`client/android/.gitignore` 中排除）。
+- 密码只保存在本机签名环境，不写入文档、README、日志或服务器代码目录。
+- 正式签名：创建自己的 keystore，复制 `key.properties.example` 为 `key.properties`，替换路径与密码后重新构建。
 
 APK 产物：`client/build/app/outputs/flutter-apk/app-release.apk`。本工作区实际构建成功：
 
