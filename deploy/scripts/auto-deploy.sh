@@ -54,12 +54,10 @@ if [ "$REMOTE_SHA" = "$CURRENT_SHA" ]; then
 fi
 
 log "new commit detected: $CURRENT_SHA -> $REMOTE_SHA"
-VERSION_FILE="$REPO_DIR/VERSION"
-if [ ! -f "$VERSION_FILE" ]; then
+if ! T5_VERSION=$(git show "$GIT_REMOTE/$GIT_BRANCH:VERSION" | tr -d '[:space:]'); then
   log "missing VERSION file in new commit"
   exit 1
 fi
-T5_VERSION=$(tr -d '[:space:]' < "$VERSION_FILE")
 if [ -z "$T5_VERSION" ]; then
   log "empty VERSION file"
   exit 1
