@@ -130,11 +130,29 @@ flutter test test/real_server_sync_test.dart
 | 后台同步系统调度 | 代码交付 | WorkManager 周期任务；未声称真机准点 |
 | APK 安装、启动、升级保留数据 | 未执行 | 无设备 |
 
-## 8. 未通过的工程目标
+## 8. HK 生产部署与更新（2026-11-30）
+
+| 项目 | 结果 | 证据 |
+| --- | --- | --- |
+| Caddy 公网 API 路由 | 通过 | `GET /t5/api/v1/app-updates/latest?...` 返回 200；修复前为 404 |
+| 生产 `/readyz` | 通过 | `{"database":"ok","migrations":"current","status":"ready"}` |
+| 一次性 6 位码配对 | 通过 | 生产 HTTPS 配对返回 43 字符设备令牌；测试设备已撤销 |
+| 设备鉴权 | 通过 | `GET /api/v1/devices` 返回设备列表 |
+| 同步接口鉴权 | 通过 | `POST /api/v1/sync/push` 空操作返回 `{"results":[]}` |
+| 设置接口 | 通过 | `GET /api/v1/settings` 返回时区与设置 JSON |
+| Gitea 自动部署 | 通过 | `main` 推送 `9e15b4f` 后 timer 自动构建、迁移、healthy，`state.json` 记录该提交 |
+| Windows v1.1.0 构建与安装 | 通过 | 静默安装 exit 0、启动存活 8 秒、卸载 exit 0、目录清理；FileVersion `1.1.0+2` |
+| Android v1.1.0 构建 | 通过（测试签名） | 72.9MB，versionCode 2，v2 签名 Valid，minSdk 26/targetSdk 36 |
+| 公网 Windows 安装包 | 通过 | 下载 13,451,438 字节，SHA-256 与公告一致 |
+| 更新公告 | 通过 | 1.0.0 查询返回 `update_available=true`，1.1.0 查询返回 false；Windows/Android 均有 HTTPS URL 与 SHA-256 |
+| 公开下载页 | 通过 | `https://hmsmiyu.com/t5/dl/` 返回 200 并列出 v1.1.0 安装包 |
+
+## 9. 未通过的工程目标
 
 - MSIX 在本机无法真实安装（阻塞，非应用逻辑失败）；EXE 安装包已实际安装/启动/卸载。
-- EXE 安装包的跨版本升级未执行。
+- EXE 安装包的图形化跨版本升级未单独执行；v1.1.0 同包安装/启动/卸载已验证。
 - Windows 真实模型调用无法验证（阻塞，无凭证）。
 - Android 真机与模拟器验证无法执行（阻塞，无设备）。
+- 自动部署回滚路径尚未人为制造健康失败实测。
 - 60Hz 滚动预算、实际输入就绪探针、Windows 10 和 DPI 三档验证未执行。
 - 详见 [STATUS.md](STATUS.md)。

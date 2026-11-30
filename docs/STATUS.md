@@ -1,6 +1,17 @@
 # 交付状态
 
-更新时间：2026-11-16（UTC+8）
+更新时间：2026-11-30（UTC）
+
+## HK 生产部署（2026-11-30 实测）
+
+- 服务端已在 HK 服务器以 Docker Compose 运行，提交 `9e15b4f612cd62a1cf0518fcb2c6a2b5e6f7123d`，版本 `1.1.0`，`/readyz` 返回 `database=ok/migrations=current/status=ready`。
+- 公网客户端地址为 `https://hmsmiyu.com/t5`；修复了原 Caddy `handle_path /t5/api/*` 错误剥离成 `/v1/...` 导致客户端 404 的问题。
+- 生产 API 已用一次性 6 位码实测：配对成功、设备列表鉴权成功、`/sync/push` 空操作返回 `{"results":[]}`、设置读取成功；测试设备随后已撤销。
+- 自动部署已部署为 `t5-autodeploy.timer`，每 2 分钟从私有 Gitea `main` 拉取、备份数据库、构建、健康检查、失败回滚；已在真实推送 `9e15b4f` 上自动触发并成功。
+- Windows v1.1.0 安装包已构建并在隔离目录静默安装、启动、卸载验证；文件版本 `1.1.0+2`。
+- Android v1.1.0 APK 已构建，`versionCode=2`、`versionName=1.1.0`、minSdk 26、targetSdk 36，v2 签名校验通过；真机安装仍未执行。
+- Windows/Android 更新公告已发布到生产 API，1.0.0 客户端检查返回 `update_available=true`，1.1.0 返回 false；下载地址与 SHA-256 可从公网访问并已复核。
+- 自动部署、Caddy 路由、发布流程和故障处理见 [HK_DEPLOYMENT.md](HK_DEPLOYMENT.md)。
 
 ## 已完成并验证
 
@@ -23,19 +34,19 @@
 ## 部分完成
 
 - 全局快捷键：功能路径已验证（20 次 P95 116ms）；默认组合在本机被其他程序占用，这是环境相关行为，已在设置中处理失败提示。
-- Windows EXE 安装包：已生成并实际完成安装、安装后启动、卸载和数据保留验证。
+- Windows EXE 安装包：已生成并实际完成安装、安装后启动、卸载和数据保留验证；v1.1.0 同包安装/启动/卸载也已复验。
+- 生产部署：HK 服务器上的 Docker Compose、HTTPS、自动部署和公网下载链路已验证；本机仍没有 Docker，不能在本机复现 Compose。
 - Windows MSIX：包和测试签名已生成且签名验证 Valid；但 `Add-AppxPackage` 仍返回 0x800B0109（需要管理员/机器信任存储或 Developer Mode），没有“真实安装成功”结论。
-- 同步/备份：服务端与真实 HTTP 客户端已验证；未在所有 Android/Windows 真机上做断网 UI E2E。
-- Windows EXE 安装包的跨版本升级：未执行；已完成同包安装/启动/卸载及数据目录保留验证。
+- 同步/备份：生产 API 的配对、鉴权、空同步推送和设置读取已验证；未在所有 Android/Windows 真机上做断网 UI E2E。
+- Windows EXE 安装包的跨版本升级：v1.0.0 → v1.1.0 的图形化升级未单独执行；已完成 v1.1.0 同包安装/启动/卸载及数据目录保留验证。
 - Windows MSIX 升级保留数据：未执行（依赖 MSIX 安装成功）。
 - Android 后台调度：代码与 manifest 已交付，APK 已构建；系统调度行为未真机验证。
+- 自动部署回滚：脚本已实现镜像/提交回退并在健康失败时写状态；尚未人为制造一次生产健康失败来实测回滚路径。
 
 ## 阻塞
 
 - 真实模型调用：无 DeepSeek/OpenAI 等真实 API Key。
 - Android 真机/模拟器：没有连接设备，无法验证通知权限、厂商省电、重启、滚动和耗电。
-- Docker Compose 实际启动：本机没有 Docker；用原生 MySQL 8.4.6 完成等价后端验证。
-- 生产 HTTPS：无域名/证书/公网服务器。
 - MSIX 安装与升级：CurrentUser 证书信任已导入、签名验证 Valid，但机器级 MSIX 部署仍拒绝测试根证书；无管理员权限完成机器信任/Developer Mode。
 
 ## 明确未执行

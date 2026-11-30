@@ -63,3 +63,10 @@ git push origin main --tags
    `/api/v1/app-updates/latest`；
 3. 发现更高版本后显示应用内提示，并由用户打开下载 URL；
 4. 不使用静默安装，也不会把 Git 仓库内容直接推送进客户端。
+
+## HK 服务器自动同步
+
+`main` 分支推送到私有 Gitea 后，HK 服务器上的 `t5-autodeploy.timer` 会在
+约 2 分钟内发现新提交，执行数据库备份、Docker 构建、启动迁移、健康检查和失败回滚。
+Git 推送只更新服务端；Windows/Android 安装包与更新公告需另用
+`packaging/publish-hk.ps1` 发布。完整流程见 [HK_DEPLOYMENT.md](HK_DEPLOYMENT.md)。
