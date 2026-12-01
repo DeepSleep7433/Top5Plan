@@ -10,6 +10,7 @@ import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
 import 'core/api/api_client.dart';
+import 'core/appearance/window_theme.dart';
 import 'core/db/database.dart';
 import 'core/db/repository.dart';
 import 'core/export/export_service.dart';
@@ -118,13 +119,45 @@ Future<void> _runWindowsCaptureSmoke() async {
   }
 }
 
-class T5App extends ConsumerWidget {
+class T5App extends ConsumerStatefulWidget {
   const T5App({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<T5App> createState() => _T5AppState();
+}
+
+class _T5AppState extends ConsumerState<T5App> with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangePlatformBrightness() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final mode = ref.watch(themeModeProvider);
     final preset = ref.watch(colorPresetProvider);
+    final platformBrightness =
+        WidgetsBinding.instance.platformDispatcher.platformBrightness;
+    final brightness = switch (mode) {
+      ThemeMode.dark => Brightness.dark,
+      ThemeMode.light => Brightness.light,
+      ThemeMode.system => platformBrightness,
+    };
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      WindowThemeService.apply(brightness, preset);
+    });
     return MaterialApp(
       title: 'T5 决策与待办',
       debugShowCheckedModeBanner: false,

@@ -27,8 +27,8 @@
     "client_endpoint": "/t5/api/v1/app-updates/latest",
     "windows_download": "https://hmsmiyu.com/t5/dl/1.11.0/t5-setup-1.11.0-x64.exe",
     "android_download": "https://hmsmiyu.com/t5/dl/1.11.0/t5-plan-android-release-test.apk",
-    "windows_sha256": "2d67dfa5c817f3f53854fbb5381d23fef16303ece5e5686c3066911fd968f6bf",
-    "android_sha256": "62ce6d9aab6b50b358d33ac489504b4110f192eda3b457b7800beb0c8a02e73c",
+    "windows_sha256": "f7c7a62c39b7571dc4743003485fe28274b61fa1e53a95f21bb1454edf734f0b",
+    "android_sha256": "ec855d2258c0f22644f10b4c51bec6ec94bac9fa6ff4062d238b04d6299fbf81",
     "client_check": "manual + startup/resume + every 6 hours",
     "auto_install": false,
     "android_install": "HTTPS download -> SHA-256 verification -> FileProvider -> system installer"
@@ -38,7 +38,8 @@
     "per-page theme mode override",
     "global system/light/dark theme switch",
     "theme-aware accent soft surfaces",
-    "wallpaper base background fix"
+    "wallpaper base background fix",
+    "palette-aligned Windows native title bar color"
   ],
   "verified": [
     "flutter test --no-pub: 40 tests passed",
@@ -46,7 +47,8 @@
     "Windows 1.11.0+13 covered install and launch",
     "dark mode screenshot mean brightness ~72/255",
     "Windows capture/crop and OCR smoke passed",
-    "Android APK v2 signature and versionCode 13"
+    "Android APK v2 signature and versionCode 13",
+    "Windows title bar dark surface verified #1E2832"
   ],
   "known_blockers": [
     "some legacy hardcoded colors remain",

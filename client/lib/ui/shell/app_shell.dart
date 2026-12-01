@@ -165,7 +165,8 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
   ) {
     final state = ref.watch(wallpaperProvider);
     final path = state.pathFor(pageKey);
-    final base = brightness == Brightness.dark ? preset.darkBg : preset.lightBg;
+    final palette = preset.paletteFor(brightness);
+    final base = palette.canvas;
     if (path.isEmpty || !File(path).existsSync()) {
       return ColoredBox(color: base);
     }
@@ -176,8 +177,8 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
         Image.file(File(path), fit: BoxFit.cover),
         ColoredBox(
           color: brightness == Brightness.dark
-              ? Colors.black.withValues(alpha: 0.34)
-              : Colors.white.withValues(alpha: 0.42),
+              ? palette.canvas.withValues(alpha: 0.68)
+              : palette.canvas.withValues(alpha: 0.52),
         ),
       ],
     );
@@ -243,7 +244,7 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
                         Text('松开以识别图片文字',
                             style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
                         Text('支持 PNG / JPG / WEBP / BMP / GIF',
-                            style: TextStyle(fontSize: 10.5, color: AppColors.muted)),
+                            style: TextStyle(fontSize: 10.5, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                       ],
                     ),
                   ),
@@ -524,11 +525,11 @@ class _DesktopSidebar extends ConsumerWidget {
                             color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13)),
                   ),
                   const SizedBox(width: 9),
-                  const Column(
+                  Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('T5', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
-                      Text('决策与待办', style: TextStyle(fontSize: 10, color: AppColors.muted)),
+                      const Text('T5', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                      Text('决策与待办', style: TextStyle(fontSize: 10, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                     ],
                   ),
                 ],
@@ -541,9 +542,7 @@ class _DesktopSidebar extends ConsumerWidget {
                   duration: AppDurations.medium,
                   curve: Curves.easeOutCubic,
                   decoration: BoxDecoration(
-                    color: index == i
-                        ? (dark ? const Color(0xFF243044) : AppColors.soft(context))
-                        : Colors.transparent,
+                    color: index == i ? AppColors.soft(context) : Colors.transparent,
                     borderRadius: BorderRadius.circular(AppRadius.md),
                     border: index == i
                         ? Border.all(
@@ -565,7 +564,9 @@ class _DesktopSidebar extends ConsumerWidget {
                           Icon(
                             index == i ? items[i].$2 : items[i].$1,
                             size: 17,
-                            color: index == i ? AppColors.blue : AppColors.muted,
+                            color: index == i
+                                ? Theme.of(context).colorScheme.primary
+                                : Theme.of(context).colorScheme.onSurfaceVariant,
                           ),
                           const SizedBox(width: AppSpacing.sm),
                           Text(
@@ -573,7 +574,9 @@ class _DesktopSidebar extends ConsumerWidget {
                             style: TextStyle(
                               fontSize: 12.5,
                               fontWeight: index == i ? FontWeight.w600 : FontWeight.w400,
-                              color: index == i ? (dark ? Colors.white : AppColors.blue) : null,
+                              color: index == i
+                                  ? Theme.of(context).colorScheme.onPrimaryContainer
+                                  : Theme.of(context).colorScheme.onSurface,
                             ),
                           ),
                         ],
@@ -668,6 +671,7 @@ class AppStatusBarState extends ConsumerState<AppStatusBar> {
       _ when (snap?.pending ?? 0) > 0 => AppColors.warning,
       _ => AppColors.success,
     };
+    final statusFg = Theme.of(context).colorScheme.onSurfaceVariant;
     final dark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       height: AppSizes.statusBarHeight,
@@ -687,19 +691,19 @@ class AppStatusBarState extends ConsumerState<AppStatusBar> {
           if (!widget.compact) ...[
             const SizedBox(width: 14),
             Text('重点 ${focus.length}/5',
-                style: const TextStyle(fontSize: 10.5, color: AppColors.muted)),
+                style: TextStyle(fontSize: 10.5, color: statusFg)),
             const SizedBox(width: 10),
             Text('到期 ${due.length}',
-                style: const TextStyle(fontSize: 10.5, color: AppColors.muted)),
+                style: TextStyle(fontSize: 10.5, color: statusFg)),
             const SizedBox(width: 10),
             Text('问题 $issues',
-                style: const TextStyle(fontSize: 10.5, color: AppColors.muted)),
+                style: TextStyle(fontSize: 10.5, color: statusFg)),
             const SizedBox(width: 10),
             Text('专注 ${formatDuration(focusSeconds)}',
-                style: const TextStyle(fontSize: 10.5, color: AppColors.muted)),
+                style: TextStyle(fontSize: 10.5, color: statusFg)),
             const SizedBox(width: 10),
             Text('完成 $completed',
-                style: const TextStyle(fontSize: 10.5, color: AppColors.muted)),
+                style: TextStyle(fontSize: 10.5, color: statusFg)),
             const SizedBox(width: 10),
             Text('积分 ${gamification.points}',
                 style: const TextStyle(fontSize: 10.5, color: AppColors.warning)),
@@ -721,13 +725,13 @@ class AppStatusBarState extends ConsumerState<AppStatusBar> {
                 ),
                 const SizedBox(width: 6),
                 Text('${(progress * 100).round()}%',
-                    style: const TextStyle(fontSize: 10, color: AppColors.muted)),
+                    style: TextStyle(fontSize: 10, color: statusFg)),
               ],
             ),
           ),
           const SizedBox(width: 12),
           Text(clock.formatTime(clock.now()),
-              style: const TextStyle(fontSize: 10.5, color: AppColors.muted)),
+              style: TextStyle(fontSize: 10.5, color: statusFg)),
         ],
       ),
     );

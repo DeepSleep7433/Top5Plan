@@ -4,7 +4,9 @@
 #include <stdexcept>
 #include <string>
 
+#include <dwmapi.h>
 #include <gdiplus.h>
+#include <uxtheme.h>
 #include <mmsystem.h>
 
 #include <winrt/Windows.Foundation.h>
@@ -187,6 +189,20 @@ std::string CaptureScreenToPng() {
   return WideToUtf8(path);
 }
 
+void ApplyTitleBarTheme(HWND window, COLORREF caption, COLORREF text,
+                         COLORREF border, bool dark) {
+  if (window == nullptr) return;
+  BOOL dark_mode = dark ? TRUE : FALSE;
+  // DWMWA_USE_IMMERSIVE_DARK_MODE (20) works on Windows 10 1809+.
+  DwmSetWindowAttribute(window, 20, &dark_mode, sizeof(dark_mode));
+  // Caption/text/border colors are supported on Windows 11; failures are
+  // harmless on older systems.
+  DwmSetWindowAttribute(window, 35, &caption, sizeof(caption));
+  DwmSetWindowAttribute(window, 36, &text, sizeof(text));
+  DwmSetWindowAttribute(window, 34, &border, sizeof(border));
+  SetWindowTheme(window, dark ? L"DarkMode_Explorer" : L"Explorer", nullptr);
+}
+
 }  // namespace
 
 FlutterWindow::FlutterWindow(const flutter::DartProject& project)
@@ -317,6 +333,45 @@ bool FlutterWindow::OnCreate() {
           return;
         }
         result->NotImplemented();
+      });
+
+  window_channel_ = std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+      flutter_controller_->engine()->messenger(), "com.t5plan.app/window",
+      &flutter::StandardMethodCodec::GetInstance());
+  window_channel_->SetMethodCallHandler(
+      [this](const flutter::MethodCall<flutter::EncodableValue>& call,
+             std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result) {
+        if (call.method_name() != "setTitleBarColor") {
+          result->NotImplemented();
+          return;
+        }
+        const auto* args = std::get_if<flutter::EncodableMap>(call.arguments());
+        if (args == nullptr) {
+          result->Error("invalid_args", "title bar colors are required");
+          return;
+        }
+        auto get_int = [&](const char* key) -> int {
+          auto it = args->find(flutter::EncodableValue(key));
+          if (it == args->end()) return 0;
+          if (const auto* v = std::get_if<int32_t>(&it->second)) return *v;
+          if (const auto* v = std::get_if<int64_t>(&it->second)) return static_cast<int>(*v);
+          if (const auto* v = std::get_if<double>(&it->second)) return static_cast<int>(*v);
+          return 0;
+        };
+        auto get_bool = [&](const char* key) -> bool {
+          auto it = args->find(flutter::EncodableValue(key));
+          if (it == args->end()) return false;
+          const auto* v = std::get_if<bool>(&it->second);
+          return v != nullptr && *v;
+        };
+        auto to_colorref = [](int argb) -> COLORREF {
+          return RGB((argb >> 16) & 0xFF, (argb >> 8) & 0xFF, argb & 0xFF);
+        };
+        ApplyTitleBarTheme(GetHandle(), to_colorref(get_int("color")),
+                           to_colorref(get_int("textColor")),
+                           to_colorref(get_int("borderColor")),
+                           get_bool("dark"));
+        result->Success(flutter::EncodableValue(true));
       });
 
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
