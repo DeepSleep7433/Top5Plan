@@ -176,6 +176,47 @@ final gamificationProvider =
   name: 'gamification',
 );
 
+class TaskOrderNotifier extends Notifier<List<String>> {
+  @override
+  List<String> build() => ref.read(appPreferencesProvider).taskManualOrder;
+
+  Future<void> ensureLoaded() async {
+    if (state.isNotEmpty) return;
+    final ids = await ref.read(taskRepositoryProvider).allOpenTaskIds();
+    if (ids.isEmpty) return;
+    ref.read(appPreferencesProvider).taskManualOrder = ids;
+    state = List.unmodifiable(ids);
+  }
+
+  void ensureIds(Iterable<String> ids) {
+    final missing = ids.where((id) => id.isNotEmpty && !state.contains(id)).toList();
+    if (missing.isEmpty) return;
+    final next = [...state, ...missing];
+    ref.read(appPreferencesProvider).taskManualOrder = next;
+    state = List.unmodifiable(next);
+  }
+
+  void move(String activeId, String targetId, {required bool after}) {
+    if (activeId == targetId) return;
+    final next = [...state];
+    next.remove(activeId);
+    var target = next.indexOf(targetId);
+    if (target < 0) {
+      next.add(activeId);
+    } else {
+      next.insert(after ? target + 1 : target, activeId);
+    }
+    ref.read(appPreferencesProvider).taskManualOrder = next;
+    state = List.unmodifiable(next);
+  }
+}
+
+final taskOrderProvider =
+    NotifierProvider<TaskOrderNotifier, List<String>>(
+  TaskOrderNotifier.new,
+  name: 'taskOrder',
+);
+
 class WorkflowStepsNotifier extends Notifier<List<WorkflowStepConfig>> {
   Timer? _pushTimer;
   bool _pushing = false;

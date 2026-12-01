@@ -152,6 +152,16 @@ class TaskRepository {
     return rows.map((row) => db.tasks.map(row.data)).toList();
   }
 
+  Future<List<String>> allOpenTaskIds() async {
+    final rows = await db.customSelect(
+      'SELECT id FROM tasks WHERE deleted=0 AND archived=0 '
+      'ORDER BY status, priority DESC, due_date IS NULL, due_date, sort_order, created_at',
+      readsFrom: {db.tasks},
+    ).get();
+    return [for (final row in rows) row.data['id']?.toString() ?? '']
+      ..removeWhere((e) => e.isEmpty);
+  }
+
   Stream<List<Task>> watchAllTasks({
     String? status,
     String? listId,

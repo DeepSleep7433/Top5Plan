@@ -1,0 +1,65 @@
+{
+  "product": "T5 决策与待办",
+  "version": "1.8.0",
+  "build_number": 10,
+  "release_date": "2026-12-01",
+  "status": "engineering-delivery-with-documented-blockers",
+  "production": {
+    "client_base_url": "https://hmsmiyu.com/t5",
+    "healthcheck": "https://hmsmiyu.com/t5/readyz",
+    "download_page": "https://t5plan.com/download/",
+    "server_version": "1.8.0",
+    "auto_deploy": "Gitea main -> HK t5-autodeploy.timer every 2 minutes"
+  },
+  "artifacts": {
+    "windows_exe_installer": "windows/t5-setup-1.8.0-x64.exe",
+    "windows_portable": "windows/t5-windows-release-portable.zip",
+    "android_apk": "android/t5-plan-android-release-test.apk"
+  },
+  "checksums": "SHA256SUMS.txt",
+  "signing": {
+    "windows_exe_installer": "self-signed code signing certificate, CN=T5Plan Development (untrusted CA)",
+    "windows_msix": "not-included-in-1.8.0",
+    "android_apk": "self-signed release keystore, CN=T5Plan Release, v2 verified",
+    "android_cert_sha256": "44837f792ab7f7ce3d48cfd394d596a9599fa55fd19eef09652547feada11118",
+    "windows_cert_thumbprint": "D5F87BDB8BEC9BC04370DB0B363B2F1CA42C0FFD",
+    "public_cert": "../../signing/T5Plan-Development.cer"
+  },
+  "update_announcement": {
+    "client_endpoint": "/t5/api/v1/app-updates/latest",
+    "windows_download": "https://hmsmiyu.com/t5/dl/1.8.0/t5-setup-1.8.0-x64.exe",
+    "android_download": "https://hmsmiyu.com/t5/dl/1.8.0/t5-plan-android-release-test.apk",
+    "windows_sha256": "2cd70049d8f1b7953cd80911f598bedccc1b85eae34a8c76e450b8e33a2f4fea",
+    "android_sha256": "ca9cb0a7f0ae11fdb258be5bd8ab83f13cf697661af6834dca0ea0f9f8295fca",
+    "client_check": "manual + startup/resume + every 6 hours",
+    "auto_install": false,
+    "android_install": "HTTPS download -> SHA-256 verification -> FileProvider -> system installer"
+  },
+  "features": [
+    "ordinary task list cross-filter drag reorder (local manual order)",
+    "OCR drag-and-drop with in-window drop overlay",
+    "Windows full-screen capture OCR",
+    "Ctrl+K command palette",
+    "Windows native OCR via Windows.Media.Ocr",
+    "Android HTTPS OCR sidecar only",
+    "self-signed release signing for Android and Windows"
+  ],
+  "verified": [
+    "flutter test --no-pub: 35 tests passed",
+    "go test ./...: passed",
+    "go vet ./...: passed",
+    "Windows 1.8.0+10 covered install and launch",
+    "Windows private bytes ~154 MiB after 60s",
+    "Windows installer signtool verify passed (self-signed)",
+    "Android APK v2 signature and versionCode 10",
+    "tools/windows-ocr-smoke.ps1: OK"
+  ],
+  "known_blockers": [
+    "task manual order is local-only and not synced",
+    "Android OCR has no offline engine and requires HTTPS sidecar",
+    "Windows screenshot OCR captures the full screen, not a selected region",
+    "free trusted Windows code signing certificate is not available",
+    "Android signing key changed; old test-signed APK must be uninstalled before upgrade",
+    "Android widget, calendar drag exceptions not delivered in this round"
+  ]
+}

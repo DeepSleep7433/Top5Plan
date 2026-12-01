@@ -130,6 +130,23 @@ flutter test test/real_server_sync_test.dart
 | 后台同步系统调度 | 代码交付 | WorkManager 周期任务；未声称真机准点 |
 | APK 安装、启动、升级保留数据 | 未执行 | 无设备 |
 
+## 7.8 v1.8.0 跨筛选排序、OCR 图片流程与签名（2026-12-01）
+
+| 项目 | 结果 | 说明 |
+| --- | --- | --- |
+| 跨筛选拖拽排序 | 通过（单元/编译） | 本地手动顺序，支持筛选视图 |
+| OCR 拖拽 | 通过（编译） | AppShell DropTarget + 投放提示 |
+| Windows 截屏识别 | 通过（编译） | GDI+ 全屏截图 + Windows OCR |
+| Windows OCR 冒烟 | 通过 | `tools/windows-ocr-smoke.ps1` 输出 T5 OCR SMOKE 12345 |
+| Ctrl+K 命令面板 | 通过（编译） | 页面跳转、新建待办、图片 OCR |
+| Windows 签名 | 通过（自签名） | signtool verify /pa |
+| Android 签名 | 通过（自签名） | CN=T5Plan Release，v2 |
+| Flutter 回归 | 通过 | 35 项测试 |
+| Go | 通过 | `go test ./...`、`go vet ./...` |
+| Windows 安装 | 通过 | `1.8.0+10` 覆盖安装并启动 |
+| Android 构建 | 通过 | `1.8.0` versionCode 10 |
+| 资源 | 通过 | Windows Private ~154 MiB；APK ~74.0 MiB |
+
 ## 7.7 v1.7.0 原生 OCR、桌面交互与 P1 收尾（2026-12-01）
 
 | 项目 | 结果 | 说明 |

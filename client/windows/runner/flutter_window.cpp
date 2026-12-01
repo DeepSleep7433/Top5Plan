@@ -4,6 +4,7 @@
 #include <stdexcept>
 #include <string>
 
+#include <gdiplus.h>
 #include <mmsystem.h>
 
 #include <winrt/Windows.Foundation.h>
@@ -52,6 +53,99 @@ void PlayAchievementSound() {
                  SND_FILENAME | SND_ASYNC | SND_NODEFAULT) == FALSE) {
     throw std::runtime_error("cannot play achievement sound");
   }
+}
+
+int GetEncoderClsid(const WCHAR* format, CLSID* clsid) {
+  UINT num = 0;
+  UINT size = 0;
+  Gdiplus::GetImageEncodersSize(&num, &size);
+  if (size == 0) return -1;
+  auto* codecs = static_cast<Gdiplus::ImageCodecInfo*>(malloc(size));
+  if (codecs == nullptr) return -1;
+  Gdiplus::GetImageEncoders(num, size, codecs);
+  for (UINT i = 0; i < num; ++i) {
+    if (wcscmp(codecs[i].MimeType, format) == 0) {
+      *clsid = codecs[i].Clsid;
+      free(codecs);
+      return static_cast<int>(i);
+    }
+  }
+  free(codecs);
+  return -1;
+}
+
+std::string CaptureScreenToPng() {
+  const int x = GetSystemMetrics(SM_XVIRTUALSCREEN);
+  const int y = GetSystemMetrics(SM_YVIRTUALSCREEN);
+  const int width = GetSystemMetrics(SM_CXVIRTUALSCREEN);
+  const int height = GetSystemMetrics(SM_CYVIRTUALSCREEN);
+  if (width <= 0 || height <= 0) {
+    throw std::runtime_error("invalid screen bounds");
+  }
+  HDC screen = GetDC(nullptr);
+  HDC memory = CreateCompatibleDC(screen);
+  HBITMAP bitmap = CreateCompatibleBitmap(screen, width, height);
+  if (screen == nullptr || memory == nullptr || bitmap == nullptr) {
+    if (bitmap) DeleteObject(bitmap);
+    if (memory) DeleteDC(memory);
+    if (screen) ReleaseDC(nullptr, screen);
+    throw std::runtime_error("cannot create screen capture surface");
+  }
+  HGDIOBJ old = SelectObject(memory, bitmap);
+  if (BitBlt(memory, 0, 0, width, height, screen, x, y, SRCCOPY) == FALSE) {
+    SelectObject(memory, old);
+    DeleteObject(bitmap);
+    DeleteDC(memory);
+    ReleaseDC(nullptr, screen);
+    throw std::runtime_error("screen capture failed");
+  }
+  Gdiplus::Bitmap image(bitmap, nullptr);
+  CLSID png_clsid;
+  if (GetEncoderClsid(L"image/png", &png_clsid) < 0) {
+    SelectObject(memory, old);
+    DeleteObject(bitmap);
+    DeleteDC(memory);
+    ReleaseDC(nullptr, screen);
+    throw std::runtime_error("PNG encoder unavailable");
+  }
+  wchar_t temp_dir[MAX_PATH] = {};
+  if (GetTempPathW(MAX_PATH, temp_dir) == 0) {
+    SelectObject(memory, old);
+    DeleteObject(bitmap);
+    DeleteDC(memory);
+    ReleaseDC(nullptr, screen);
+    throw std::runtime_error("cannot resolve temp directory");
+  }
+  wchar_t temp_file[MAX_PATH] = {};
+  if (GetTempFileNameW(temp_dir, L"t5o", 0, temp_file) == 0) {
+    SelectObject(memory, old);
+    DeleteObject(bitmap);
+    DeleteDC(memory);
+    ReleaseDC(nullptr, screen);
+    throw std::runtime_error("cannot create temp file");
+  }
+  DeleteFileW(temp_file);
+  std::wstring path(temp_file);
+  path += L".png";
+  if (image.Save(path.c_str(), &png_clsid, nullptr) != Gdiplus::Ok) {
+    SelectObject(memory, old);
+    DeleteObject(bitmap);
+    DeleteDC(memory);
+    ReleaseDC(nullptr, screen);
+    throw std::runtime_error("cannot save screenshot");
+  }
+  SelectObject(memory, old);
+  DeleteObject(bitmap);
+  DeleteDC(memory);
+  ReleaseDC(nullptr, screen);
+  const int utf8_size = WideCharToMultiByte(CP_UTF8, 0, path.c_str(), -1,
+                                            nullptr, 0, nullptr, nullptr);
+  std::string utf8(utf8_size > 0 ? utf8_size - 1 : 0, '\0');
+  if (utf8_size > 1) {
+    WideCharToMultiByte(CP_UTF8, 0, path.c_str(), -1, utf8.data(), utf8_size,
+                        nullptr, nullptr);
+  }
+  return utf8;
 }
 
 }  // namespace
@@ -133,6 +227,25 @@ bool FlutterWindow::OnCreate() {
           result->Error("sound_failed", e.what());
         } catch (...) {
           result->Error("sound_failed", "sound playback failed");
+        }
+      });
+
+  capture_channel_ = std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+      flutter_controller_->engine()->messenger(), "com.t5plan.app/capture",
+      &flutter::StandardMethodCodec::GetInstance());
+  capture_channel_->SetMethodCallHandler(
+      [](const flutter::MethodCall<flutter::EncodableValue>& call,
+         std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result) {
+        if (call.method_name() != "captureScreen") {
+          result->NotImplemented();
+          return;
+        }
+        try {
+          result->Success(flutter::EncodableValue(CaptureScreenToPng()));
+        } catch (const std::exception& e) {
+          result->Error("capture_failed", e.what());
+        } catch (...) {
+          result->Error("capture_failed", "screen capture failed");
         }
       });
 

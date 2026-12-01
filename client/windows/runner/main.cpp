@@ -1,6 +1,7 @@
 #include <flutter/dart_project.h>
 #include <flutter/flutter_view_controller.h>
 #include <windows.h>
+#include <gdiplus.h>
 
 #include "flutter_window.h"
 #include "utils.h"
@@ -16,6 +17,9 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   // Initialize COM, so that it is available for use in the library and/or
   // plugins.
   ::CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+  Gdiplus::GdiplusStartupInput gdiplus_startup_input;
+  ULONG_PTR gdiplus_token = 0;
+  Gdiplus::GdiplusStartup(&gdiplus_token, &gdiplus_startup_input, nullptr);
 
   flutter::DartProject project(L"data");
   // Skia keeps the idle private working set lower on this Windows target and
@@ -42,6 +46,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     ::DispatchMessage(&msg);
   }
 
+  Gdiplus::GdiplusShutdown(gdiplus_token);
   ::CoUninitialize();
   return EXIT_SUCCESS;
 }

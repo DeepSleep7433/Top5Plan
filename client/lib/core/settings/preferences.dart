@@ -34,6 +34,7 @@ class AppPreferences {
   static const _kGamificationSound = 'gamification_sound';
   static const _kOcrEndpoint = 'ocr_endpoint';
   static const _kGamificationUpdatedAt = 'gamification_updated_at';
+  static const _kTaskOrder = 'task_manual_order';
 
   static Future<AppPreferences> load() async {
     final prefs = await SharedPreferences.getInstance();
@@ -131,6 +132,11 @@ class AppPreferences {
 
   set gamificationUpdatedAt(int value) =>
       _prefs.setInt(_kGamificationUpdatedAt, value);
+
+  List<String> get taskManualOrder => _prefs.getStringList(_kTaskOrder) ?? [];
+
+  set taskManualOrder(List<String> value) =>
+      _prefs.setStringList(_kTaskOrder, value);
   set timezone(String v) => _prefs.setString(_kTimezone, v);
 
   int get focusMinutes => _prefs.getInt(_kFocusMinutes) ?? 25;

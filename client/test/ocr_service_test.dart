@@ -6,9 +6,21 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:t5_plan/core/ocr/ocr_service.dart';
+import 'package:t5_plan/ui/widgets/ocr_dialog.dart';
 
 void main() {
   windowsOcrAdapterTest();
+
+  test('OCR helper accepts image extensions only', () {
+    expect(isSupportedOcrImage(r'C:	mp.PNG'), isTrue);
+    expect(isSupportedOcrImage('/tmp/a.jpeg'), isTrue);
+    expect(isSupportedOcrImage('/tmp/a.pdf'), isFalse);
+  });
+
+  test('HTTP OCR adapter rejects non-HTTPS endpoints', () async {
+    final service = HttpOcrService('http://example.test/ocr');
+    expect(service.recognizeImage('/tmp/a.png'), throwsA(isA<OcrException>()));
+  });
 
   test('HTTP OCR adapter posts image and parses text', () async {
     final dir = await Directory.systemTemp.createTemp('t5_ocr_test_');

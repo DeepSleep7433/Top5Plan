@@ -22,6 +22,7 @@ import '../../core/sync/background_sync.dart';
 import '../../desktop/desktop_controller.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
+import '../widgets/ocr_dialog.dart';
 import '../widgets/reports_dialog.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
@@ -429,13 +430,22 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ),
             ),
             const SizedBox(height: 8),
-            Align(
-              alignment: Alignment.centerRight,
-              child: OutlinedButton.icon(
-                onPressed: _runOcr,
-                icon: const Icon(Icons.image_search_outlined, size: 17),
-                label: const Text('选择图片并识别'),
-              ),
+            Wrap(
+              alignment: WrapAlignment.end,
+              spacing: 8,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: _runOcr,
+                  icon: const Icon(Icons.image_search_outlined, size: 17),
+                  label: const Text('选择图片并识别'),
+                ),
+                if (Platform.isWindows)
+                  OutlinedButton.icon(
+                    onPressed: () => captureAndRecognize(context, ref),
+                    icon: const Icon(Icons.screenshot_outlined, size: 17),
+                    label: const Text('截屏识别'),
+                  ),
+              ],
             ),
           ],
         ),
@@ -969,80 +979,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   Future<void> _runOcr() async {
-    final endpoint = _ocrEndpoint.text.trim();
-    ref.read(appPreferencesProvider).ocrEndpoint = endpoint;
-    final picked = await FilePicker.platform.pickFiles(type: FileType.image);
-    final path = picked?.files.single.path;
-    if (path == null || !mounted) return;
-    final services = <OcrService>[
-      if (Platform.isWindows) WindowsOcrService(),
-      if (endpoint.isNotEmpty) HttpOcrService(endpoint),
-    ];
-    if (services.isEmpty) {
-      await showNotice(context, 'OCR 接口尚未配置。Android 可配置远程 OCR sidecar；Windows 会优先使用系统 OCR。');
-      return;
-    }
-    showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => const Center(child: CircularProgressIndicator(strokeWidth: 2)),
-    );
-    try {
-      OcrResult? result;
-      Object? lastError;
-      for (final service in services) {
-        try {
-          result = await service.recognizeImage(path);
-          break;
-        } catch (e) {
-          lastError = e;
-        }
-      }
-      if (result == null) throw lastError ?? OcrException('OCR 识别失败');
-      if (!mounted) return;
-      Navigator.of(context, rootNavigator: true).pop();
-      final textController = TextEditingController(text: result.text);
-      final action = await showDialog<String>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('OCR 识别结果'),
-          content: SizedBox(
-            width: 620,
-            child: TextField(
-              controller: textController,
-              minLines: 8,
-              maxLines: 16,
-              decoration: const InputDecoration(border: OutlineInputBorder()),
-            ),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(context), child: const Text('关闭')),
-            TextButton(
-              onPressed: () async {
-                await Clipboard.setData(ClipboardData(text: textController.text));
-              },
-              child: const Text('复制'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, 'issue'),
-              child: const Text('存为问题'),
-            ),
-          ],
-        ),
-      );
-      textController.dispose();
-      if (action == 'issue' && mounted) {
-        final lines = result.text.split('\n').where((e) => e.trim().isNotEmpty).toList();
-        await ref.read(taskRepositoryProvider).createIssue(
-              title: lines.isEmpty ? 'OCR 识别记录' : lines.first,
-              context: result.text,
-            );
-        if (mounted) await showNotice(context, '已从 OCR 结果创建问题');
-      }
-    } catch (e) {
-      if (mounted) Navigator.of(context, rootNavigator: true).pop();
-      if (mounted) await showError(context, e);
-    }
+    ref.read(appPreferencesProvider).ocrEndpoint = _ocrEndpoint.text.trim();
+    await pickAndRecognize(context, ref);
   }
 
   Future<void> _addConfig() async {

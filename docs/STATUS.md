@@ -2,6 +2,16 @@
 
 更新时间：2026-11-30（UTC）
 
+## v1.8.0 跨筛选排序、OCR 图片流程与签名（2026-12-01 实测）
+
+- 普通待办列表新增跨筛选本地手动拖拽排序；排序保存在本机，不进入同步实体。
+- OCR 支持拖拽图片到 T5 窗口、Windows 全屏截屏识别、图片选择识别。
+- Windows OCR 冒烟脚本通过；Android 仍为 HTTPS sidecar only。
+- 新增 Ctrl+K 命令面板。
+- Android 使用独立自签名 release keystore；Windows 使用自签名代码签名证书。
+- Windows `1.8.0+10` 覆盖安装并启动，Private Bytes 约 154 MiB；APK 约 74.0 MiB。
+- Flutter 35 项测试、Go 测试和 vet 通过。
+
 ## v1.7.0 原生 OCR、桌面交互与 P1 收尾（2026-12-01 实测）
 
 - Windows 原生 OCR 通过 `Windows.Media.Ocr` 接入，不打包模型；Android 仅保留 HTTPS sidecar。

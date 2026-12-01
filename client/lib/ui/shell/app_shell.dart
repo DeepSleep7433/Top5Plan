@@ -2,7 +2,9 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:desktop_drop/desktop_drop.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/models/domain.dart';
@@ -20,6 +22,8 @@ import '../screens/today_screen.dart';
 import '../theme/app_theme.dart';
 import '../theme/design_tokens.dart';
 import '../widgets/common.dart';
+import '../widgets/command_palette.dart';
+import '../widgets/ocr_dialog.dart';
 import '../widgets/task_editor.dart';
 
 class AppShell extends ConsumerStatefulWidget {
@@ -35,6 +39,7 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
   Timer? _updateTimer;
   Timer? _workflowTimer;
   String? _lastPromptedUpdate;
+  bool _dragOver = false;
 
   static const _desktopItems = [
     (Icons.today_outlined, Icons.today, '今日'),
@@ -101,8 +106,8 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
       }
     });
     final wide = MediaQuery.sizeOf(context).width >= 860;
-    if (!wide) return _mobile(context);
-    return Scaffold(
+    if (!wide) return _withShortcuts(context, _wrapDrop(context, _mobile(context)));
+    return _withShortcuts(context, _wrapDrop(context, Scaffold(
       body: Row(
         children: [
           _DesktopSidebar(
@@ -123,6 +128,78 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
       ),
       bottomNavigationBar: AppStatusBar(
         pageLabel: _desktopItems[_index].$3,
+      ),
+    )));
+  }
+
+  Widget _withShortcuts(BuildContext context, Widget child) {
+    return Focus(
+      autofocus: true,
+      child: CallbackShortcuts(
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.keyK, control: true): () {
+            showCommandPalette(context, ref, navigate: _navigate);
+          },
+        },
+        child: child,
+      ),
+    );
+  }
+
+  Widget _wrapDrop(BuildContext context, Widget child) {
+    return DropTarget(
+      enable: Platform.isWindows,
+      onDragEntered: (_) => setState(() => _dragOver = true),
+      onDragExited: (_) => setState(() => _dragOver = false),
+      onDragDone: (details) async {
+        setState(() => _dragOver = false);
+        for (final file in details.files) {
+          final path = file.path;
+          if (isSupportedOcrImage(path)) {
+            await recognizeImagePath(context, ref, path);
+            break;
+          }
+        }
+      },
+      child: Stack(
+        children: [
+          child,
+          if (_dragOver)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: Container(
+                  color: AppColors.blue.withValues(alpha: 0.10),
+                  alignment: Alignment.center,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 16),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.surface,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: AppColors.blue, width: 1.5),
+                      boxShadow: [
+                        BoxShadow(
+                          color: AppColors.blue.withValues(alpha: 0.18),
+                          blurRadius: 18,
+                        ),
+                      ],
+                    ),
+                    child: const Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.document_scanner_outlined,
+                            size: 28, color: AppColors.blue),
+                        SizedBox(height: 6),
+                        Text('松开以识别图片文字',
+                            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                        Text('支持 PNG / JPG / WEBP / BMP / GIF',
+                            style: TextStyle(fontSize: 10.5, color: AppColors.muted)),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }

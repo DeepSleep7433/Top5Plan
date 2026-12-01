@@ -37,6 +37,12 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
   bool _weekView = false;
 
   @override
+  void initState() {
+    super.initState();
+    Future.microtask(() => ref.read(taskOrderProvider.notifier).ensureLoaded());
+  }
+
+  @override
   void dispose() {
     _debounce?.cancel();
     _search.dispose();
@@ -451,30 +457,77 @@ class _ListView extends ConsumerWidget {
             message: query.isEmpty && !trash ? '用顶部快速添加，或按 Ctrl+N 新建' : null,
           );
         }
+        final order = ref.watch(taskOrderProvider);
+        final rank = {for (var i = 0; i < order.length; i++) order[i]: i};
+        final visible = [...tasks]..sort((a, b) {
+            final ai = rank[a.id];
+            final bi = rank[b.id];
+            if (ai == null && bi == null) return 0;
+            if (ai == null) return 1;
+            if (bi == null) return -1;
+            return ai.compareTo(bi);
+          });
+        final missing = tasks.where((t) => !rank.containsKey(t.id)).map((t) => t.id).toList();
+        if (missing.isNotEmpty) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            ref.read(taskOrderProvider.notifier).ensureIds(missing);
+          });
+        }
+        Widget row(Task t, int i, {int? dragIndex}) => _TaskRow(
+              key: ValueKey(t.id),
+              task: t,
+              selected: selectedDetail == t.id,
+              checked: selected.contains(t.id),
+              selectionMode: selectionMode,
+              trash: trash,
+              dragIndex: dragIndex,
+              onToggle: () => onToggle(t),
+              onOpen: () => onOpen(t),
+              onDetail: () => onDetail(t),
+              onCompleted: () => onCompleted(t),
+              onRestore: () => ref.read(taskRepositoryProvider).restoreTaskGroup(t.id),
+            );
+        final canReorder = !trash && !selectionMode;
         return NotificationListener<ScrollNotification>(
           onNotification: (n) {
-            if (n.metrics.extentAfter < 300 && tasks.length >= limit) onLoadMore();
+            if (n.metrics.extentAfter < 300 && visible.length >= limit) onLoadMore();
             return false;
           },
-          child: ListView.builder(
-            padding: const EdgeInsets.fromLTRB(16, 2, 16, 20),
-            itemCount: tasks.length,
-            itemBuilder: (context, i) {
-              final t = tasks[i];
-              return _TaskRow(
-                task: t,
-                selected: selectedDetail == t.id,
-                checked: selected.contains(t.id),
-                selectionMode: selectionMode,
-                trash: trash,
-                onToggle: () => onToggle(t),
-                onOpen: () => onOpen(t),
-                onDetail: () => onDetail(t),
-                onCompleted: () => onCompleted(t),
-                onRestore: () => ref.read(taskRepositoryProvider).restoreTaskGroup(t.id),
-              );
-            },
-          ),
+          child: canReorder
+              ? ReorderableListView.builder(
+                  padding: const EdgeInsets.fromLTRB(16, 2, 16, 20),
+                  buildDefaultDragHandles: false,
+                  itemCount: visible.length,
+                  proxyDecorator: (child, index, animation) => AnimatedBuilder(
+                    animation: animation,
+                    builder: (context, _) => Material(
+                      color: Colors.transparent,
+                      elevation: 7 * animation.value,
+                      borderRadius: BorderRadius.circular(8),
+                      child: child,
+                    ),
+                  ),
+                  onReorder: (oldIndex, newIndex) {
+                    final movingDown = newIndex > oldIndex;
+                    if (movingDown) newIndex -= 1;
+                    if (newIndex < 0 || newIndex >= visible.length) return;
+                    final targetIndex = movingDown ? newIndex - 1 : newIndex;
+                    if (targetIndex < 0 || targetIndex >= visible.length) return;
+                    final active = visible[oldIndex];
+                    final target = visible[targetIndex];
+                    ref.read(taskOrderProvider.notifier).move(
+                          active.id,
+                          target.id,
+                          after: movingDown,
+                        );
+                  },
+                  itemBuilder: (context, i) => row(visible[i], i, dragIndex: i),
+                )
+              : ListView.builder(
+                  padding: const EdgeInsets.fromLTRB(16, 2, 16, 20),
+                  itemCount: visible.length,
+                  itemBuilder: (context, i) => row(visible[i], i),
+                ),
         );
       },
     );
@@ -483,11 +536,13 @@ class _ListView extends ConsumerWidget {
 
 class _TaskRow extends StatefulWidget {
   const _TaskRow({
+    super.key,
     required this.task,
     required this.selected,
     required this.checked,
     required this.selectionMode,
     required this.trash,
+    this.dragIndex,
     required this.onToggle,
     required this.onOpen,
     required this.onDetail,
@@ -499,6 +554,7 @@ class _TaskRow extends StatefulWidget {
   final bool checked;
   final bool selectionMode;
   final bool trash;
+  final int? dragIndex;
   final VoidCallback onToggle;
   final VoidCallback onOpen;
   final VoidCallback onDetail;
@@ -614,6 +670,18 @@ class _TaskRowState extends State<_TaskRow> {
             padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
             child: Row(
               children: [
+                if (widget.dragIndex != null && !widget.trash && !widget.selectionMode)
+                  ReorderableDragStartListener(
+                    index: widget.dragIndex!,
+                    child: MouseRegion(
+                      cursor: SystemMouseCursors.grab,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 2),
+                        child: Icon(Icons.drag_indicator,
+                            size: 14, color: AppColors.muted.withValues(alpha: 0.7)),
+                      ),
+                    ),
+                  ),
                 if (widget.selectionMode)
                   Checkbox(
                     value: widget.checked,
