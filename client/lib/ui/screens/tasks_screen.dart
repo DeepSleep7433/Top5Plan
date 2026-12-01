@@ -279,7 +279,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
       margin: const EdgeInsets.fromLTRB(24, 0, 24, 8),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
       decoration: BoxDecoration(
-        color: AppColors.blueSoft,
+        color: AppColors.soft(context),
         borderRadius: BorderRadius.circular(10),
       ),
       child: Row(
@@ -656,7 +656,7 @@ class _TaskRowState extends State<_TaskRow> {
         curve: Curves.easeOut,
         decoration: BoxDecoration(
           color: selected
-              ? AppColors.blueSoft.withValues(alpha: 0.65)
+              ? AppColors.soft(context).withValues(alpha: 0.65)
               : hover
                   ? Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.45)
                   : Colors.transparent,
@@ -922,7 +922,7 @@ class _BoardColumn extends StatelessWidget {
           duration: const Duration(milliseconds: 120),
           decoration: BoxDecoration(
             color: candidate.isNotEmpty
-                ? AppColors.blueSoft.withValues(alpha: 0.6)
+                ? AppColors.soft(context).withValues(alpha: 0.6)
                 : Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.45),
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
@@ -1201,7 +1201,7 @@ class _MonthGrid extends StatelessWidget {
                     color: !inMonth
                         ? Colors.transparent
                         : date.day == DateTime.now().day && date.month == DateTime.now().month
-                            ? AppColors.blueSoft
+                            ? AppColors.soft(context)
                             : Theme.of(context).colorScheme.surface,
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(
@@ -1291,7 +1291,7 @@ class _WeekGrid extends StatelessWidget {
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
                     color: candidate.isNotEmpty
-                        ? AppColors.blueSoft
+                        ? AppColors.soft(context)
                         : Theme.of(context).colorScheme.surface,
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),

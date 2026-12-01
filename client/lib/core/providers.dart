@@ -36,6 +36,45 @@ final colorPresetProvider =
   name: 'colorPreset',
 );
 
+class PageThemeNotifier extends Notifier<Map<String, ThemeMode?>> {
+  @override
+  Map<String, ThemeMode?> build() {
+    final raw = ref.read(appPreferencesProvider).pageThemeModes;
+    return {
+      for (final e in raw.entries)
+        e.key: switch (e.value) {
+          'light' => ThemeMode.light,
+          'dark' => ThemeMode.dark,
+          'system' => ThemeMode.system,
+          _ => null,
+        },
+    };
+  }
+
+  void setPage(String page, String value) {
+    ref.read(appPreferencesProvider).setPageThemeMode(page, value);
+    final mode = switch (value) {
+      'light' => ThemeMode.light,
+      'dark' => ThemeMode.dark,
+      'system' => ThemeMode.system,
+      _ => null,
+    };
+    final next = {...state};
+    if (mode == null) {
+      next.remove(page);
+    } else {
+      next[page] = mode;
+    }
+    state = next;
+  }
+}
+
+final pageThemeProvider =
+    NotifierProvider<PageThemeNotifier, Map<String, ThemeMode?>>(
+  PageThemeNotifier.new,
+  name: 'pageTheme',
+);
+
 class WallpaperState {
   const WallpaperState({this.globalPath = '', this.pagePaths = const {}});
   final String globalPath;

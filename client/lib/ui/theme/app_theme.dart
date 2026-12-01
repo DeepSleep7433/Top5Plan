@@ -16,6 +16,14 @@ class AppColors {
   static Color darkSurface = const Color(0xFF1E2127);
   static const darkLine = Color(0xFF2C313A);
 
+  static Color soft(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final tint = scheme.brightness == Brightness.dark
+        ? scheme.primary.withValues(alpha: 0.18)
+        : scheme.primary.withValues(alpha: 0.10);
+    return Color.alphaBlend(tint, scheme.surface);
+  }
+
   static void applyPreset(AppColorPreset preset) {
     blue = preset.accent;
     blueSoft = preset.soft;
@@ -37,9 +45,11 @@ ThemeData buildAppTheme(
     seedColor: AppColors.blue,
     brightness: brightness,
   ).copyWith(
-    primary: dark ? const Color(0xFF7DA1FF) : AppColors.blue,
+    primary: dark ? Color.lerp(AppColors.blue, Colors.white, 0.30)! : AppColors.blue,
     surface: dark ? AppColors.darkSurface : AppColors.surface,
-    surfaceContainerHighest: dark ? const Color(0xFF262A32) : const Color(0xFFF0F2F5),
+    surfaceContainerHighest: dark
+        ? Color.alphaBlend(Colors.white.withValues(alpha: 0.07), AppColors.darkSurface)
+        : const Color(0xFFF0F2F5),
     outline: dark ? AppColors.darkLine : AppColors.line,
     error: AppColors.danger,
     onPrimary: Colors.white,
@@ -97,19 +107,21 @@ ThemeData buildAppTheme(
       ),
     ),
     dialogTheme: DialogThemeData(
-      backgroundColor: dark ? const Color(0xFF20242B) : AppColors.surface,
+      backgroundColor: dark ? AppColors.darkSurface : AppColors.surface,
       elevation: 12,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
     ),
     bottomSheetTheme: BottomSheetThemeData(
-      backgroundColor: dark ? const Color(0xFF20242B) : AppColors.surface,
+      backgroundColor: dark ? AppColors.darkSurface : AppColors.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: dark ? const Color(0xFF262A32) : const Color(0xFFF6F7F9),
+      fillColor: dark
+          ? Color.alphaBlend(Colors.white.withValues(alpha: 0.05), AppColors.darkSurface)
+          : const Color(0xFFF6F7F9),
       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(9),

@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/appearance/appearance.dart';
 import '../../core/models/domain.dart';
 import '../../core/providers.dart';
 import '../../core/sync/sync_service.dart';
@@ -110,13 +111,23 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
         });
       }
     });
+    final globalMode = ref.watch(themeModeProvider);
+    final preset = ref.watch(colorPresetProvider);
+    final pageThemes = ref.watch(pageThemeProvider);
+    final pageBrightness = _pageBrightness(
+      context,
+      _pageKeys[_index],
+      globalMode,
+      preset,
+      pageThemes,
+    );
     final wide = MediaQuery.sizeOf(context).width >= 860;
     if (!wide) return _withShortcuts(context, _wrapDrop(context, _mobile(context)));
     return _withShortcuts(context, _wrapDrop(context, Scaffold(
       backgroundColor: Colors.transparent,
       body: Stack(
         children: [
-          Positioned.fill(child: _wallpaper(_pageKeys[_index])),
+          Positioned.fill(child: _wallpaper(_pageKeys[_index], pageBrightness, preset)),
           Row(
             children: [
               _DesktopSidebar(
@@ -129,7 +140,8 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
                 child: IndexedStack(
                   index: _index,
                   children: [
-                    for (var i = 0; i < _pageCache.length; i++) _pageAt(i),
+                    for (var i = 0; i < _pageCache.length; i++)
+                      _themedPage(context, i, globalMode, preset, pageThemes),
                   ],
                 ),
               ),
@@ -137,22 +149,35 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
           ),
         ],
       ),
-      bottomNavigationBar: AppStatusBar(
-        pageLabel: _desktopItems[_index].$3,
+      bottomNavigationBar: Theme(
+        data: buildAppTheme(pageBrightness, preset: preset),
+        child: AppStatusBar(
+          pageLabel: _desktopItems[_index].$3,
+        ),
       ),
     )));
   }
 
-  Widget _wallpaper(String pageKey) {
+  Widget _wallpaper(
+    String pageKey,
+    Brightness brightness,
+    AppColorPreset preset,
+  ) {
     final state = ref.watch(wallpaperProvider);
     final path = state.pathFor(pageKey);
-    if (path.isEmpty || !File(path).existsSync()) return const SizedBox.shrink();
+    final base = brightness == Brightness.dark ? preset.darkBg : preset.lightBg;
+    if (path.isEmpty || !File(path).existsSync()) {
+      return ColoredBox(color: base);
+    }
     return Stack(
       fit: StackFit.expand,
       children: [
+        ColoredBox(color: base),
         Image.file(File(path), fit: BoxFit.cover),
         ColoredBox(
-          color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.46),
+          color: brightness == Brightness.dark
+              ? Colors.black.withValues(alpha: 0.34)
+              : Colors.white.withValues(alpha: 0.42),
         ),
       ],
     );
@@ -230,6 +255,41 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
     );
   }
 
+  Brightness _pageBrightness(
+    BuildContext context,
+    String pageKey,
+    ThemeMode globalMode,
+    AppColorPreset preset,
+    Map<String, ThemeMode?> pageThemes,
+  ) {
+    final mode = pageThemes[pageKey] ?? globalMode;
+    return switch (mode) {
+      ThemeMode.dark => Brightness.dark,
+      ThemeMode.light => Brightness.light,
+      ThemeMode.system => MediaQuery.platformBrightnessOf(context),
+    };
+  }
+
+  Widget _themedPage(
+    BuildContext context,
+    int index,
+    ThemeMode globalMode,
+    AppColorPreset preset,
+    Map<String, ThemeMode?> pageThemes,
+  ) {
+    final brightness = _pageBrightness(
+      context,
+      _pageKeys[index],
+      globalMode,
+      preset,
+      pageThemes,
+    );
+    return Theme(
+      data: buildAppTheme(brightness, preset: preset),
+      child: _pageAt(index),
+    );
+  }
+
   Widget _pageFor(int index) {
     return _pageCache[index] ??= switch (index) {
       0 => TodayScreen(onNavigate: _navigate),
@@ -296,6 +356,16 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
   }
 
   Widget _mobile(BuildContext context) {
+    final globalMode = ref.watch(themeModeProvider);
+    final preset = ref.watch(colorPresetProvider);
+    final pageThemes = ref.watch(pageThemeProvider);
+    final pageBrightness = _pageBrightness(
+      context,
+      _pageKeys[_index.clamp(0, 3)],
+      globalMode,
+      preset,
+      pageThemes,
+    );
     return Scaffold(
       appBar: AppBar(
         title: const Text('T5', style: TextStyle(fontWeight: FontWeight.w700)),
@@ -310,35 +380,39 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
       backgroundColor: Colors.transparent,
       body: Stack(
         children: [
-          Positioned.fill(child: _wallpaper(_pageKeys[_index.clamp(0, 3)])),
+          Positioned.fill(child: _wallpaper(_pageKeys[_index.clamp(0, 3)], pageBrightness, preset)),
           SafeArea(
             child: IndexedStack(
               index: _index.clamp(0, 3),
               children: [
-                for (var i = 0; i <= 3; i++) _pageAt(i),
+                for (var i = 0; i <= 3; i++)
+                  _themedPage(context, i, globalMode, preset, pageThemes),
               ],
             ),
           ),
         ],
       ),
-      bottomNavigationBar: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          AppStatusBar(
-            pageLabel: _desktopItems[_index.clamp(0, 3)].$3,
-            compact: true,
-          ),
-          NavigationBar(
-            selectedIndex: _index.clamp(0, 3),
-            onDestinationSelected: _select,
-            destinations: const [
-              NavigationDestination(icon: Icon(Icons.today_outlined), selectedIcon: Icon(Icons.today), label: '今日'),
-              NavigationDestination(icon: Icon(Icons.checklist_outlined), selectedIcon: Icon(Icons.checklist), label: '待办'),
-              NavigationDestination(icon: Icon(Icons.inbox_outlined), selectedIcon: Icon(Icons.inbox), label: '问题箱'),
-              NavigationDestination(icon: Icon(Icons.auto_awesome_outlined), selectedIcon: Icon(Icons.auto_awesome), label: '复盘'),
-            ],
-          ),
-        ],
+      bottomNavigationBar: Theme(
+        data: buildAppTheme(pageBrightness, preset: preset),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AppStatusBar(
+              pageLabel: _desktopItems[_index.clamp(0, 3)].$3,
+              compact: true,
+            ),
+            NavigationBar(
+              selectedIndex: _index.clamp(0, 3),
+              onDestinationSelected: _select,
+              destinations: const [
+                NavigationDestination(icon: Icon(Icons.today_outlined), selectedIcon: Icon(Icons.today), label: '今日'),
+                NavigationDestination(icon: Icon(Icons.checklist_outlined), selectedIcon: Icon(Icons.checklist), label: '待办'),
+                NavigationDestination(icon: Icon(Icons.inbox_outlined), selectedIcon: Icon(Icons.inbox), label: '问题箱'),
+                NavigationDestination(icon: Icon(Icons.auto_awesome_outlined), selectedIcon: Icon(Icons.auto_awesome), label: '复盘'),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -364,14 +438,48 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
           body: Stack(
             children: [
               Positioned.fill(
-                child: _wallpaper(index == 4 ? 'focus' : 'settings'),
+                child: _wallpaper(
+                  index == 4 ? 'focus' : 'settings',
+                  _pageBrightness(
+                    context,
+                    index == 4 ? 'focus' : 'settings',
+                    ref.read(themeModeProvider),
+                    ref.read(colorPresetProvider),
+                    ref.read(pageThemeProvider),
+                  ),
+                  ref.read(colorPresetProvider),
+                ),
               ),
-              index == 4 ? const FocusScreen() : const SettingsScreen(),
+              Theme(
+                data: buildAppTheme(
+                  _pageBrightness(
+                    context,
+                    index == 4 ? 'focus' : 'settings',
+                    ref.read(themeModeProvider),
+                    ref.read(colorPresetProvider),
+                    ref.read(pageThemeProvider),
+                  ),
+                  preset: ref.read(colorPresetProvider),
+                ),
+                child: index == 4 ? const FocusScreen() : const SettingsScreen(),
+              ),
             ],
           ),
-          bottomNavigationBar: AppStatusBar(
-            pageLabel: index == 4 ? '专注' : '设置',
-            compact: true,
+          bottomNavigationBar: Theme(
+            data: buildAppTheme(
+              _pageBrightness(
+                context,
+                index == 4 ? 'focus' : 'settings',
+                ref.read(themeModeProvider),
+                ref.read(colorPresetProvider),
+                ref.read(pageThemeProvider),
+              ),
+              preset: ref.read(colorPresetProvider),
+            ),
+            child: AppStatusBar(
+              pageLabel: index == 4 ? '专注' : '设置',
+              compact: true,
+            ),
           ),
         ),
       ));
@@ -394,7 +502,7 @@ class _DesktopSidebar extends ConsumerWidget {
     final dark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       width: AppSizes.sidebarWidth,
-      color: dark ? const Color(0xFF191C21) : const Color(0xFFF8F9FA),
+      color: Theme.of(context).colorScheme.surface,
       child: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -434,7 +542,7 @@ class _DesktopSidebar extends ConsumerWidget {
                   curve: Curves.easeOutCubic,
                   decoration: BoxDecoration(
                     color: index == i
-                        ? (dark ? const Color(0xFF243044) : AppColors.blueSoft)
+                        ? (dark ? const Color(0xFF243044) : AppColors.soft(context))
                         : Colors.transparent,
                     borderRadius: BorderRadius.circular(AppRadius.md),
                     border: index == i
@@ -565,7 +673,7 @@ class AppStatusBarState extends ConsumerState<AppStatusBar> {
       height: AppSizes.statusBarHeight,
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
       decoration: BoxDecoration(
-        color: dark ? const Color(0xFF191C21) : const Color(0xFFF8F9FA),
+        color: Theme.of(context).colorScheme.surface,
         border: Border(top: BorderSide(color: Theme.of(context).colorScheme.outlineVariant)),
       ),
       child: Row(

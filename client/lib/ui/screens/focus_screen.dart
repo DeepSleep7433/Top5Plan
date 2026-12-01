@@ -316,7 +316,7 @@ class _SharedFocusCardState extends ConsumerState<_SharedFocusCard> {
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: state == 'paused' ? AppColors.warning.withValues(alpha: 0.08) : AppColors.blueSoft,
+                color: state == 'paused' ? AppColors.warning.withValues(alpha: 0.08) : AppColors.soft(context),
                 borderRadius: BorderRadius.circular(11),
               ),
               child: Column(

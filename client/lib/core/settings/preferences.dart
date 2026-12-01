@@ -42,6 +42,7 @@ class AppPreferences {
   static const _kColorPreset = 'color_preset';
   static const _kWallpaperGlobal = 'wallpaper_global';
   static const _kWallpaperPages = 'wallpaper_pages';
+  static const _kPageThemeModes = 'page_theme_modes';
 
   static Future<AppPreferences> load() async {
     final prefs = await SharedPreferences.getInstance();
@@ -205,6 +206,30 @@ class AppPreferences {
   void clearWallpaper() {
     _prefs.remove(_kWallpaperGlobal);
     _prefs.remove(_kWallpaperPages);
+  }
+
+  Map<String, String> get pageThemeModes {
+    final raw = _prefs.getString(_kPageThemeModes);
+    if (raw == null || raw.isEmpty) return {};
+    try {
+      final decoded = jsonDecode(raw) as Map<String, dynamic>;
+      return {
+        for (final e in decoded.entries)
+          if (e.value is String) e.key: e.value as String,
+      };
+    } catch (_) {
+      return {};
+    }
+  }
+
+  void setPageThemeMode(String page, String value) {
+    final map = pageThemeModes;
+    if (value == 'inherit') {
+      map.remove(page);
+    } else {
+      map[page] = value;
+    }
+    _prefs.setString(_kPageThemeModes, jsonEncode(map));
   }
   set timezone(String v) => _prefs.setString(_kTimezone, v);
 

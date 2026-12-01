@@ -151,7 +151,7 @@ class _IssuesScreenState extends ConsumerState<IssuesScreen> {
                   margin: const EdgeInsets.only(top: 9),
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                   decoration: BoxDecoration(
-                    color: AppColors.blueSoft,
+                    color: AppColors.soft(context),
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Row(
@@ -441,7 +441,7 @@ class _IssueRow extends StatelessWidget {
     };
     return Card(
       margin: const EdgeInsets.only(bottom: 6),
-      color: selected ? AppColors.blueSoft.withValues(alpha: 0.5) : null,
+      color: selected ? AppColors.soft(context).withValues(alpha: 0.5) : null,
       child: InkWell(
         onTap: selecting ? onSelect : onOpen,
         borderRadius: BorderRadius.circular(12),

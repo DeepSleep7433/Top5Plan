@@ -143,6 +143,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Widget build(BuildContext context) {
     final conflicts = ref.watch(conflictsProvider).value ?? [];
     final theme = ref.watch(themeModeProvider);
+    final pageThemes = ref.watch(pageThemeProvider);
     final gamification = ref.watch(gamificationProvider);
     return ListView(
       padding: const EdgeInsets.fromLTRB(24, 18, 24, 28),
@@ -535,6 +536,53 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ],
             ),
             const SizedBox(height: 10),
+            DropdownButtonFormField<ThemeMode>(
+              key: ValueKey('global-theme-$theme'),
+              initialValue: theme,
+              decoration: const InputDecoration(labelText: '昼夜模式'),
+              items: const [
+                DropdownMenuItem(value: ThemeMode.system, child: Text('跟随系统')),
+                DropdownMenuItem(value: ThemeMode.light, child: Text('浅色')),
+                DropdownMenuItem(value: ThemeMode.dark, child: Text('深色')),
+              ],
+              onChanged: (v) =>
+                  ref.read(themeModeProvider.notifier).setMode(v ?? ThemeMode.system),
+            ),
+            const SizedBox(height: 10),
+            const Text('每页夜间主题',
+                style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 4),
+            for (final page in const [
+              ('today', '今日'),
+              ('tasks', '待办'),
+              ('issues', '问题箱'),
+              ('review', '复盘'),
+              ('focus', '专注'),
+              ('settings', '设置'),
+            ])
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 2),
+                child: Row(
+                  children: [
+                    Text(page.$2, style: const TextStyle(fontSize: 11.5)),
+                    const Spacer(),
+                    DropdownButton<String>(
+                      value: _pageThemeValue(pageThemes[page.$1]),
+                      underline: const SizedBox.shrink(),
+                      items: const [
+                        DropdownMenuItem(value: 'inherit', child: Text('跟随全局')),
+                        DropdownMenuItem(value: 'system', child: Text('跟随系统')),
+                        DropdownMenuItem(value: 'light', child: Text('浅色')),
+                        DropdownMenuItem(value: 'dark', child: Text('深色')),
+                      ],
+                      onChanged: (v) => ref
+                          .read(pageThemeProvider.notifier)
+                          .setPage(page.$1, v ?? 'inherit'),
+                    ),
+                  ],
+                ),
+              ),
+            const SizedBox(height: 8),
             DropdownButtonFormField<String>(
               initialValue: _wallpaperTarget,
               decoration: const InputDecoration(labelText: '壁纸应用范围'),
@@ -616,7 +664,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                   decoration: BoxDecoration(
-                    color: AppColors.blueSoft,
+                    color: AppColors.soft(context),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text('Lv.${gamification.level}',
@@ -702,20 +750,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ),
         const SizedBox(height: 10),
         _Section(
-          title: '外观与专注',
-          icon: Icons.palette_outlined,
+          title: '专注设置',
+          icon: Icons.timer_outlined,
           children: [
-            DropdownButtonFormField<ThemeMode>(
-              initialValue: theme,
-              decoration: const InputDecoration(labelText: '主题'),
-              items: const [
-                DropdownMenuItem(value: ThemeMode.system, child: Text('跟随系统')),
-                DropdownMenuItem(value: ThemeMode.light, child: Text('浅色')),
-                DropdownMenuItem(value: ThemeMode.dark, child: Text('深色')),
-              ],
-              onChanged: (v) => ref.read(themeModeProvider.notifier).setMode(v ?? ThemeMode.system),
-            ),
-            const SizedBox(height: 12),
             Row(
               children: [
                 Expanded(child: _NumberField(label: '专注分钟', value: _focusMinutes, onChanged: (v) => setState(() => _focusMinutes = v))),
@@ -1061,6 +1098,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
   }
 
+  String _pageThemeValue(ThemeMode? mode) => switch (mode) {
+        ThemeMode.light => 'light',
+        ThemeMode.dark => 'dark',
+        ThemeMode.system => 'system',
+        null => 'inherit',
+      };
+
   Future<void> _pickWallpaper() async {
     final picked = await FilePicker.platform.pickFiles(type: FileType.image);
     final source = picked?.files.single.path;
@@ -1350,7 +1394,7 @@ class _UpdateResult extends StatelessWidget {
       margin: const EdgeInsets.only(top: 8),
       padding: const EdgeInsets.all(11),
       decoration: BoxDecoration(
-        color: AppColors.blueSoft,
+        color: AppColors.soft(context),
         borderRadius: BorderRadius.circular(9),
       ),
       child: Column(
@@ -1657,7 +1701,9 @@ class _ConflictRow extends ConsumerWidget {
                         expands: true,
                         maxLines: null,
                         style: const TextStyle(fontFamily: 'Consolas', fontSize: 11),
-                        decoration: const InputDecoration(fillColor: Color(0xFFF7F8FA)),
+                        decoration: InputDecoration(
+                          fillColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+                        ),
                       ),
                     ),
                   ],
@@ -1814,7 +1860,7 @@ class _AIConfigDialogState extends State<_AIConfigDialog> {
                   width: double.infinity,
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: AppColors.blueSoft,
+                    color: AppColors.soft(context),
                     borderRadius: BorderRadius.circular(7),
                   ),
                   child: Text(_testResult!, style: const TextStyle(fontSize: 11.5)),

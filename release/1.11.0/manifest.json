@@ -1,0 +1,57 @@
+{
+  "product": "T5 决策与待办",
+  "version": "1.11.0",
+  "build_number": 13,
+  "release_date": "2026-12-01",
+  "status": "engineering-delivery-with-documented-blockers",
+  "production": {
+    "client_base_url": "https://hmsmiyu.com/t5",
+    "healthcheck": "https://hmsmiyu.com/t5/readyz",
+    "download_page": "https://t5plan.com/download/",
+    "server_version": "1.11.0",
+    "auto_deploy": "Gitea main -> HK t5-autodeploy.timer every 2 minutes"
+  },
+  "artifacts": {
+    "windows_exe_installer": "windows/t5-setup-1.11.0-x64.exe",
+    "windows_portable": "windows/t5-windows-release-portable.zip",
+    "android_apk": "android/t5-plan-android-release-test.apk"
+  },
+  "checksums": "SHA256SUMS.txt",
+  "signing": {
+    "windows_exe_installer": "self-signed code signing certificate, CN=T5Plan Development (untrusted CA)",
+    "android_apk": "self-signed release keystore, CN=T5Plan Release, v2 verified",
+    "android_cert_sha256": "44837f792ab7f7ce3d48cfd394d596a9599fa55fd19eef09652547feada11118",
+    "windows_cert_thumbprint": "D5F87BDB8BEC9BC04370DB0B363B2F1CA42C0FFD"
+  },
+  "update_announcement": {
+    "client_endpoint": "/t5/api/v1/app-updates/latest",
+    "windows_download": "https://hmsmiyu.com/t5/dl/1.11.0/t5-setup-1.11.0-x64.exe",
+    "android_download": "https://hmsmiyu.com/t5/dl/1.11.0/t5-plan-android-release-test.apk",
+    "windows_sha256": "2d67dfa5c817f3f53854fbb5381d23fef16303ece5e5686c3066911fd968f6bf",
+    "android_sha256": "62ce6d9aab6b50b358d33ac489504b4110f192eda3b457b7800beb0c8a02e73c",
+    "client_check": "manual + startup/resume + every 6 hours",
+    "auto_install": false,
+    "android_install": "HTTPS download -> SHA-256 verification -> FileProvider -> system installer"
+  },
+  "features": [
+    "coordinated dark mode surfaces",
+    "per-page theme mode override",
+    "global system/light/dark theme switch",
+    "theme-aware accent soft surfaces",
+    "wallpaper base background fix"
+  ],
+  "verified": [
+    "flutter test --no-pub: 40 tests passed",
+    "go test ./... and go vet ./... passed",
+    "Windows 1.11.0+13 covered install and launch",
+    "dark mode screenshot mean brightness ~72/255",
+    "Windows capture/crop and OCR smoke passed",
+    "Android APK v2 signature and versionCode 13"
+  ],
+  "known_blockers": [
+    "some legacy hardcoded colors remain",
+    "page theme modes are local-only",
+    "Android real-device ML Kit and in-app update not tested",
+    "free trusted Windows code signing certificate unavailable"
+  ]
+}

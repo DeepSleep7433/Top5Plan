@@ -12,9 +12,13 @@ void main() {
     prefs.colorPreset = 'sakura';
     prefs.wallpaperGlobal = r'C:\walls\default.png';
     prefs.setWallpaperForPage('tasks', r'C:\walls\tasks.png');
+    prefs.setPageThemeMode('today', 'dark');
+    prefs.setPageThemeMode('tasks', 'system');
     expect(prefs.colorPreset, 'sakura');
     expect(prefs.wallpaperForPage('tasks'), r'C:\walls\tasks.png');
     expect(prefs.wallpaperForPage('today'), r'C:\walls\default.png');
+    expect(prefs.pageThemeModes['today'], 'dark');
+    expect(prefs.pageThemeModes['tasks'], 'system');
     expect(AppColorPreset.fromName('sakura'), AppColorPreset.sakura);
     expect(AppColorPreset.fromName('unknown'), AppColorPreset.mist);
   });

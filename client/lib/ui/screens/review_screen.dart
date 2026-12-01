@@ -252,7 +252,7 @@ class _TomorrowCandidatesCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SectionCard(
-      color: AppColors.blueSoft.withValues(alpha: 0.45),
+      color: AppColors.soft(context).withValues(alpha: 0.45),
       padding: const EdgeInsets.fromLTRB(16, 13, 16, 13),
       child: Row(
         children: [
@@ -289,7 +289,7 @@ class _ReviewSummary extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SectionCard(
-      color: AppColors.blueSoft.withValues(alpha: 0.5),
+      color: AppColors.soft(context).withValues(alpha: 0.5),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       child: Row(
         children: [
@@ -468,7 +468,7 @@ class _RangeDetailCard extends ConsumerWidget {
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: AppColors.blueSoft.withValues(alpha: 0.35),
+                  color: AppColors.soft(context).withValues(alpha: 0.35),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Column(

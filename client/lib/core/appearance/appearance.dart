@@ -7,8 +7,8 @@ enum AppColorPreset {
     soft: Color(0xFFEAF4FF),
     lightBg: Color(0xFFF3F4F6),
     lightSurface: Color(0xFFFFFFFF),
-    darkBg: Color(0xFF15171B),
-    darkSurface: Color(0xFF1E2127),
+    darkBg: Color(0xFF181B22),
+    darkSurface: Color(0xFF222731),
   ),
   sakura(
     label: '樱粉',
@@ -16,8 +16,8 @@ enum AppColorPreset {
     soft: Color(0xFFFBEAF0),
     lightBg: Color(0xFFFAF4F5),
     lightSurface: Color(0xFFFFF9FA),
-    darkBg: Color(0xFF1B1518),
-    darkSurface: Color(0xFF241D21),
+    darkBg: Color(0xFF211A1F),
+    darkSurface: Color(0xFF2C2329),
   ),
   amber(
     label: '暖琥珀',
@@ -25,8 +25,8 @@ enum AppColorPreset {
     soft: Color(0xFFFFF4DC),
     lightBg: Color(0xFFF7F3EA),
     lightSurface: Color(0xFFFFFCF5),
-    darkBg: Color(0xFF1A1712),
-    darkSurface: Color(0xFF242019),
+    darkBg: Color(0xFF211C17),
+    darkSurface: Color(0xFF2C251D),
   );
 
   const AppColorPreset({

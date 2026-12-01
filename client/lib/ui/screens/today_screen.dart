@@ -474,7 +474,7 @@ class _WorkflowBar extends StatelessWidget {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                 decoration: BoxDecoration(
-                  color: AppColors.blueSoft,
+                  color: AppColors.soft(context),
                   borderRadius: BorderRadius.circular(9),
                 ),
                 child: Row(
@@ -520,7 +520,7 @@ class _FlowStep extends StatelessWidget {
   Widget build(BuildContext context) {
     final fg = highlighted ? AppColors.blue : AppColors.muted;
     return Material(
-      color: highlighted ? AppColors.blueSoft.withValues(alpha: 0.65) : Colors.transparent,
+      color: highlighted ? AppColors.soft(context).withValues(alpha: 0.65) : Colors.transparent,
       borderRadius: BorderRadius.circular(AppRadius.lg),
       child: InkWell(
         onTap: onTap,
@@ -621,7 +621,7 @@ class _FocusCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SectionCard(
-      color: AppColors.blueSoft.withValues(alpha: 0.26),
+      color: AppColors.soft(context).withValues(alpha: 0.26),
       padding: const EdgeInsets.fromLTRB(14, 11, 14, 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -680,7 +680,7 @@ class _FocusCard extends StatelessWidget {
               child: Container(
                 padding: const EdgeInsets.symmetric(vertical: 16),
                 decoration: BoxDecoration(
-                  color: AppColors.blueSoft.withValues(alpha: 0.55),
+                  color: AppColors.soft(context).withValues(alpha: 0.55),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Column(
@@ -900,7 +900,7 @@ class _ReviewEntry extends StatelessWidget {
                 width: 34,
                 height: 34,
                 decoration: BoxDecoration(
-                  color: AppColors.blueSoft,
+                  color: AppColors.soft(context),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Icon(Icons.auto_awesome_outlined, size: 18, color: AppColors.blue),

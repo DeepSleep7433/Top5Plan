@@ -19,7 +19,7 @@ class OcrUploadBox extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
       decoration: BoxDecoration(
-        color: AppColors.blueSoft.withValues(alpha: 0.22),
+        color: AppColors.soft(context).withValues(alpha: 0.22),
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
           color: AppColors.blue.withValues(alpha: 0.28),
