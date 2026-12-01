@@ -173,6 +173,17 @@ appVersion='1.1.0'; appBuildNumber=2
 - 更新公告中的版本、URL 和 SHA-256；
 - 1.0.0 客户端能收到更新，当前版本客户端不再提示更新。
 
+## 6.1 资源预算硬性要求
+
+- Windows 安装目录目标 ≤ 60 MiB；Windows Release 目录目标 ≤ 50 MiB。
+- Windows 常态 Private Bytes 目标 ≤ 200 MiB。
+- Android APK 目标 ≤ 80 MiB。
+- 单个新功能安装包增量原则上 ≤ 5 MiB，内存增量 ≤ 10 MiB。
+- 禁止为了 OCR/AI 把大模型或大词典直接打进 APK/EXE。
+- 禁止引入新的常驻后台进程或高频轮询；动画限制在 120–220ms 的轻量效果。
+- 新功能优先复用现有 SQLite/settings/sync 表；不为小功能新增重型服务。
+- 详细预算见 `docs/RESOURCE_BUDGET.md`。
+
 ## 7. HK 部署要求
 
 生产目录：
