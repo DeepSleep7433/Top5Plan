@@ -35,6 +35,8 @@ Future<void> showCommandPalette(
         (c, r) async => openTaskEditor(c, r)),
     _Command(Icons.image_search_outlined, '选择图片 OCR', '识别本地图片文字',
         (c, r) async => pickAndRecognize(c, r)),
+    _Command(Icons.screenshot_outlined, '区域截屏 OCR', '截取屏幕区域并识别',
+        (c, r) async => captureAndRecognize(c, r)),
   ];
   return showDialog<void>(
     context: context,

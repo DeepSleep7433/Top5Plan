@@ -23,6 +23,7 @@ import '../../desktop/desktop_controller.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 import '../widgets/ocr_dialog.dart';
+import '../widgets/ocr_upload_box.dart';
 import '../widgets/reports_dialog.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
@@ -60,6 +61,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   bool _installingApk = false;
   double _apkProgress = 0;
   bool _achievementSound = true;
+  bool _taskOrderSync = true;
 
   @override
   void initState() {
@@ -78,6 +80,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     _syncPaused = prefs.syncPaused;
     _autoUpdateCheck = prefs.autoUpdateCheck;
     _achievementSound = prefs.gamificationSoundEnabled;
+    _taskOrderSync = prefs.taskManualOrderSync;
     Future.microtask(_init);
   }
 
@@ -421,6 +424,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           title: 'OCR 附加模块',
           icon: Icons.document_scanner_outlined,
           children: [
+            OcrUploadBox(
+              onPick: _runOcr,
+              onCapture: () => captureAndRecognize(context, ref),
+              captureEnabled: Platform.isWindows,
+            ),
+            const SizedBox(height: 10),
             TextField(
               controller: _ocrEndpoint,
               decoration: const InputDecoration(
@@ -430,23 +439,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ),
             ),
             const SizedBox(height: 8),
-            Wrap(
-              alignment: WrapAlignment.end,
-              spacing: 8,
-              children: [
-                OutlinedButton.icon(
-                  onPressed: _runOcr,
-                  icon: const Icon(Icons.image_search_outlined, size: 17),
-                  label: const Text('选择图片并识别'),
-                ),
-                if (Platform.isWindows)
-                  OutlinedButton.icon(
-                    onPressed: () => captureAndRecognize(context, ref),
-                    icon: const Icon(Icons.screenshot_outlined, size: 17),
-                    label: const Text('截屏识别'),
-                  ),
-              ],
-            ),
           ],
         ),
         const SizedBox(height: 10),
@@ -515,6 +507,25 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ],
               ),
             ],
+          ],
+        ),
+        const SizedBox(height: 10),
+        _Section(
+          title: '个性化',
+          icon: Icons.tune,
+          children: [
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('跨设备同步手动排序'),
+              subtitle: const Text('绑定当前账号；关闭后只在本机保存任务拖拽顺序'),
+              value: _taskOrderSync,
+              onChanged: (v) async {
+                setState(() => _taskOrderSync = v);
+                await ref.read(taskOrderProvider.notifier).setSyncEnabled(v);
+              },
+            ),
+            const Text('手动排序写入账号设置 personalization.task_order，采用 last-write-wins。',
+                style: TextStyle(fontSize: 10.5, color: AppColors.muted)),
           ],
         ),
         const SizedBox(height: 10),

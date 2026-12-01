@@ -57,13 +57,14 @@ Content-Type: application/json
 ## 已实现
 
 - Windows：`Windows.Media.Ocr`，通过 runner MethodChannel `com.t5plan.app/ocr`。
-- Android：仅 HTTP sidecar，接口必须使用 HTTPS。
+- Android：优先 unbundled ML Kit；不可用时回退 HTTPS sidecar。
+- Windows 截屏识别支持全屏捕获后区域框选。
 
 ## 后续可替换实现
 
-- Android ML Kit Text Recognition
 - 本机 Tesseract
-- 远程 OCR sidecar / 多模态模型
+- PaddleOCR / 多模态服务
+- Elasticsearch 仅用于文本检索，不作为 OCR 引擎
 
 替换实现时只需要提供新的 `OcrService`，不应修改任务/同步/复盘代码。
 

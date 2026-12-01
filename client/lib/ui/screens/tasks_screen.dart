@@ -1110,6 +1110,32 @@ class _CalendarView extends ConsumerWidget {
   }
 }
 
+class _CalendarTaskChip extends StatelessWidget {
+  const _CalendarTaskChip({required this.task});
+  final Task task;
+
+  @override
+  Widget build(BuildContext context) {
+    final done = task.status == TaskStatus.done.value;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
+      decoration: BoxDecoration(
+        color: (done ? AppColors.muted : AppColors.blue).withValues(alpha: 0.11),
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: Text(task.title,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 9.5,
+            color: done ? AppColors.muted : AppColors.blue,
+            decoration: done ? TextDecoration.lineThrough : null,
+          )),
+    );
+  }
+}
+
 class _MonthGrid extends StatelessWidget {
   const _MonthGrid({
     required this.month,
@@ -1184,24 +1210,27 @@ class _MonthGrid extends StatelessWidget {
                           )),
                       const SizedBox(height: 2),
                       for (final t in tasks.take(3))
-                        GestureDetector(
-                          onTap: () => onOpen(t),
-                          child: Container(
-                            margin: const EdgeInsets.only(bottom: 2),
-                            padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
-                            decoration: BoxDecoration(
-                              color: (t.status == 2 ? AppColors.muted : AppColors.blue)
-                                  .withValues(alpha: 0.11),
-                              borderRadius: BorderRadius.circular(4),
+                        Draggable<Task>(
+                          data: t,
+                          feedback: Material(
+                            color: Colors.transparent,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                              decoration: BoxDecoration(
+                                color: AppColors.blue,
+                                borderRadius: BorderRadius.circular(5),
+                              ),
+                              child: Text(t.title,
+                                  style: const TextStyle(fontSize: 10, color: Colors.white)),
                             ),
-                            child: Text(t.title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 9.5,
-                                  color: t.status == 2 ? AppColors.muted : AppColors.blue,
-                                  decoration: t.status == 2 ? TextDecoration.lineThrough : null,
-                                )),
+                          ),
+                          childWhenDragging: Opacity(
+                            opacity: 0.35,
+                            child: _CalendarTaskChip(task: t),
+                          ),
+                          child: GestureDetector(
+                            onTap: () => onOpen(t),
+                            child: _CalendarTaskChip(task: t),
                           ),
                         ),
                       if (tasks.length > 3)
@@ -1265,16 +1294,41 @@ class _WeekGrid extends StatelessWidget {
                         child: ListView(
                           children: [
                             for (final t in tasks)
-                              Card(
-                                margin: const EdgeInsets.only(bottom: 5),
-                                child: InkWell(
-                                  onTap: () => onOpen(t),
-                                  borderRadius: BorderRadius.circular(12),
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(7),
-                                    child: Text(t.title,
-                                        maxLines: 3,
-                                        style: const TextStyle(fontSize: 11)),
+                              Draggable<Task>(
+                                data: t,
+                                feedback: Material(
+                                  color: Colors.transparent,
+                                  child: Card(
+                                    child: Padding(
+                                      padding: const EdgeInsets.all(8),
+                                      child: Text(t.title,
+                                          style: const TextStyle(fontSize: 11)),
+                                    ),
+                                  ),
+                                ),
+                                childWhenDragging: Opacity(
+                                  opacity: 0.35,
+                                  child: Card(
+                                    margin: const EdgeInsets.only(bottom: 5),
+                                    child: Padding(
+                                      padding: const EdgeInsets.all(7),
+                                      child: Text(t.title,
+                                          maxLines: 3,
+                                          style: const TextStyle(fontSize: 11)),
+                                    ),
+                                  ),
+                                ),
+                                child: Card(
+                                  margin: const EdgeInsets.only(bottom: 5),
+                                  child: InkWell(
+                                    onTap: () => onOpen(t),
+                                    borderRadius: BorderRadius.circular(12),
+                                    child: Padding(
+                                      padding: const EdgeInsets.all(7),
+                                      child: Text(t.title,
+                                          maxLines: 3,
+                                          style: const TextStyle(fontSize: 11)),
+                                    ),
                                   ),
                                 ),
                               ),

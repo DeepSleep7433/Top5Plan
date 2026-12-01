@@ -2,6 +2,10 @@ package com.t5plan.app
 
 import android.content.Intent
 import android.media.MediaPlayer
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.chinese.ChineseTextRecognizerOptions
+import java.io.IOException
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -31,6 +35,40 @@ class MainActivity : FlutterActivity() {
                 "playAchievement" -> playAchievement(result)
                 else -> result.notImplemented()
             }
+        }
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "com.t5plan.app/ocr"
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "recognizeImage" -> recognizeImage(call.argument<String>("path"), result)
+                else -> result.notImplemented()
+            }
+        }
+    }
+
+    private val textRecognizer by lazy {
+        TextRecognition.getClient(ChineseTextRecognizerOptions.Builder().build())
+    }
+
+    private fun recognizeImage(path: String?, result: MethodChannel.Result) {
+        if (path.isNullOrEmpty()) {
+            result.error("invalid_path", "Image path is empty", null)
+            return
+        }
+        try {
+            val image = InputImage.fromFilePath(this, Uri.fromFile(File(path)))
+            textRecognizer.process(image)
+                .addOnSuccessListener { text ->
+                    result.success(mapOf("text" to text.text))
+                }
+                .addOnFailureListener { e ->
+                    result.error("ocr_failed", e.message, null)
+                }
+        } catch (e: IOException) {
+            result.error("ocr_failed", e.message, null)
+        } catch (e: Exception) {
+            result.error("ocr_failed", e.message, null)
         }
     }
 

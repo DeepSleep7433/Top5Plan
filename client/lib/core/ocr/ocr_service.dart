@@ -122,3 +122,30 @@ class WindowsOcrService implements OcrService {
     return OcrResult(text: text, sourceName: p.basename(path), provider: 'Windows.Media.Ocr');
   }
 }
+
+
+/// Android on-device OCR using unbundled Google ML Kit.
+///
+/// The model is provided by Google Play Services on first use. If Play
+/// Services/model download is unavailable, callers fall back to the HTTPS
+/// sidecar.
+class AndroidOcrService implements OcrService {
+  static const _channel = MethodChannel('com.t5plan.app/ocr');
+
+  @override
+  bool get available => Platform.isAndroid;
+
+  @override
+  String get description => 'Android ML Kit（按需模型）';
+
+  @override
+  Future<OcrResult> recognizeImage(String path) async {
+    final result = await _channel.invokeMapMethod<String, dynamic>(
+      'recognizeImage',
+      {'path': path},
+    );
+    final text = result?['text']?.toString().trim() ?? '';
+    if (text.isEmpty) throw OcrException('ML Kit 未识别到文字');
+    return OcrResult(text: text, sourceName: p.basename(path), provider: 'ML Kit');
+  }
+}

@@ -188,6 +188,10 @@ func TestSettingsWorkflowStepsRoundTrip(t *testing.T) {
 				"unlocked":   []string{"first_task"},
 				"updated_at": 1700000000000,
 			},
+			"personalization": map[string]any{
+				"task_order": []string{"task-a", "task-b"},
+				"updated_at": 1700000000001,
+			},
 		},
 	}
 	resp, body := request(t, ts, token, "PUT", "/api/v1/settings", payload)
@@ -213,5 +217,12 @@ func TestSettingsWorkflowStepsRoundTrip(t *testing.T) {
 	}
 	if gamification["updated_at"].(float64) != 1700000000000 {
 		t.Fatalf("gamification updated_at = %+v", gamification)
+	}
+	personalization := settings["personalization"].(map[string]any)
+	if personalization["updated_at"].(float64) != 1700000000001 {
+		t.Fatalf("personalization = %+v", personalization)
+	}
+	if len(personalization["task_order"].([]any)) != 2 {
+		t.Fatalf("task order = %+v", personalization["task_order"])
 	}
 }

@@ -30,6 +30,12 @@ type Settings struct {
 	DefaultAIConfigID   string          `json:"default_ai_config_id,omitempty"`
 	WorkflowSteps       []WorkflowStep  `json:"workflow_steps,omitempty"`
 	Gamification        *Gamification   `json:"gamification,omitempty"`
+	Personalization     *Personalization `json:"personalization,omitempty"`
+}
+
+type Personalization struct {
+	TaskOrder []string `json:"task_order,omitempty"`
+	UpdatedAt int64    `json:"updated_at"`
 }
 
 type Gamification struct {
@@ -113,6 +119,27 @@ func (s *Service) Put(ctx context.Context, in Settings) (Settings, error) {
 		}
 		if in.Gamification.Unlocked == nil {
 			in.Gamification.Unlocked = []string{}
+		}
+	}
+	if in.Personalization == nil {
+		current, err := s.Get(ctx)
+		if err == nil {
+			in.Personalization = current.Personalization
+		}
+	} else {
+		if len(in.Personalization.TaskOrder) > 10000 {
+			return Settings{}, errors.New("personalization task_order must contain at most 10000 items")
+		}
+		if in.Personalization.UpdatedAt < 0 {
+			return Settings{}, errors.New("personalization updated_at must be non-negative")
+		}
+		if in.Personalization.TaskOrder == nil {
+			in.Personalization.TaskOrder = []string{}
+		}
+		for _, id := range in.Personalization.TaskOrder {
+			if len(id) == 0 || len(id) > 80 {
+				return Settings{}, errors.New("personalization task id must be 1..80 characters")
+			}
 		}
 	}
 	// Older clients omit workflow_steps. Preserve the existing account values

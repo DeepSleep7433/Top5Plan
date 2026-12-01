@@ -74,6 +74,70 @@ int GetEncoderClsid(const WCHAR* format, CLSID* clsid) {
   return -1;
 }
 
+std::wstring Utf8ToWide(const std::string& value) {
+  if (value.empty()) return std::wstring();
+  const int size = MultiByteToWideChar(CP_UTF8, 0, value.c_str(), -1, nullptr, 0);
+  std::wstring result(size > 0 ? size - 1 : 0, L'\0');
+  if (size > 1) {
+    MultiByteToWideChar(CP_UTF8, 0, value.c_str(), -1, result.data(), size);
+  }
+  return result;
+}
+
+std::string WideToUtf8(const std::wstring& value) {
+  const int size = WideCharToMultiByte(CP_UTF8, 0, value.c_str(), -1, nullptr, 0,
+                                       nullptr, nullptr);
+  std::string result(size > 0 ? size - 1 : 0, '\0');
+  if (size > 1) {
+    WideCharToMultiByte(CP_UTF8, 0, value.c_str(), -1, result.data(), size,
+                        nullptr, nullptr);
+  }
+  return result;
+}
+
+std::wstring CreateTempPngPath() {
+  wchar_t temp_dir[MAX_PATH] = {};
+  if (GetTempPathW(MAX_PATH, temp_dir) == 0) {
+    throw std::runtime_error("cannot resolve temp directory");
+  }
+  wchar_t temp_file[MAX_PATH] = {};
+  if (GetTempFileNameW(temp_dir, L"t5o", 0, temp_file) == 0) {
+    throw std::runtime_error("cannot create temp file");
+  }
+  DeleteFileW(temp_file);
+  std::wstring path(temp_file);
+  path += L".png";
+  return path;
+}
+
+std::string CropPng(const std::string& input, int x, int y, int width, int height) {
+  if (width <= 0 || height <= 0) throw std::runtime_error("invalid crop rectangle");
+  auto wide_input = Utf8ToWide(input);
+  Gdiplus::Bitmap source(wide_input.c_str());
+  if (source.GetLastStatus() != Gdiplus::Ok) {
+    throw std::runtime_error("cannot open source image");
+  }
+  if (x < 0 || y < 0 || x + width > static_cast<int>(source.GetWidth()) ||
+      y + height > static_cast<int>(source.GetHeight())) {
+    throw std::runtime_error("crop rectangle outside image");
+  }
+  auto cropped = source.Clone(Gdiplus::Rect(x, y, width, height), PixelFormat32bppARGB);
+  if (cropped == nullptr || cropped->GetLastStatus() != Gdiplus::Ok) {
+    delete cropped;
+    throw std::runtime_error("cannot crop image");
+  }
+  CLSID png_clsid;
+  if (GetEncoderClsid(L"image/png", &png_clsid) < 0) {
+    delete cropped;
+    throw std::runtime_error("PNG encoder unavailable");
+  }
+  auto output = CreateTempPngPath();
+  const auto status = cropped->Save(output.c_str(), &png_clsid, nullptr);
+  delete cropped;
+  if (status != Gdiplus::Ok) throw std::runtime_error("cannot save cropped image");
+  return WideToUtf8(output);
+}
+
 std::string CaptureScreenToPng() {
   const int x = GetSystemMetrics(SM_XVIRTUALSCREEN);
   const int y = GetSystemMetrics(SM_YVIRTUALSCREEN);
@@ -108,25 +172,7 @@ std::string CaptureScreenToPng() {
     ReleaseDC(nullptr, screen);
     throw std::runtime_error("PNG encoder unavailable");
   }
-  wchar_t temp_dir[MAX_PATH] = {};
-  if (GetTempPathW(MAX_PATH, temp_dir) == 0) {
-    SelectObject(memory, old);
-    DeleteObject(bitmap);
-    DeleteDC(memory);
-    ReleaseDC(nullptr, screen);
-    throw std::runtime_error("cannot resolve temp directory");
-  }
-  wchar_t temp_file[MAX_PATH] = {};
-  if (GetTempFileNameW(temp_dir, L"t5o", 0, temp_file) == 0) {
-    SelectObject(memory, old);
-    DeleteObject(bitmap);
-    DeleteDC(memory);
-    ReleaseDC(nullptr, screen);
-    throw std::runtime_error("cannot create temp file");
-  }
-  DeleteFileW(temp_file);
-  std::wstring path(temp_file);
-  path += L".png";
+  std::wstring path = CreateTempPngPath();
   if (image.Save(path.c_str(), &png_clsid, nullptr) != Gdiplus::Ok) {
     SelectObject(memory, old);
     DeleteObject(bitmap);
@@ -138,14 +184,7 @@ std::string CaptureScreenToPng() {
   DeleteObject(bitmap);
   DeleteDC(memory);
   ReleaseDC(nullptr, screen);
-  const int utf8_size = WideCharToMultiByte(CP_UTF8, 0, path.c_str(), -1,
-                                            nullptr, 0, nullptr, nullptr);
-  std::string utf8(utf8_size > 0 ? utf8_size - 1 : 0, '\0');
-  if (utf8_size > 1) {
-    WideCharToMultiByte(CP_UTF8, 0, path.c_str(), -1, utf8.data(), utf8_size,
-                        nullptr, nullptr);
-  }
-  return utf8;
+  return WideToUtf8(path);
 }
 
 }  // namespace
@@ -236,17 +275,48 @@ bool FlutterWindow::OnCreate() {
   capture_channel_->SetMethodCallHandler(
       [](const flutter::MethodCall<flutter::EncodableValue>& call,
          std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result) {
-        if (call.method_name() != "captureScreen") {
-          result->NotImplemented();
+        if (call.method_name() == "captureScreen") {
+          try {
+            result->Success(flutter::EncodableValue(CaptureScreenToPng()));
+          } catch (const std::exception& e) {
+            result->Error("capture_failed", e.what());
+          } catch (...) {
+            result->Error("capture_failed", "screen capture failed");
+          }
           return;
         }
-        try {
-          result->Success(flutter::EncodableValue(CaptureScreenToPng()));
-        } catch (const std::exception& e) {
-          result->Error("capture_failed", e.what());
-        } catch (...) {
-          result->Error("capture_failed", "screen capture failed");
+        if (call.method_name() == "cropImage") {
+          const auto* args = std::get_if<flutter::EncodableMap>(call.arguments());
+          if (args == nullptr) {
+            result->Error("invalid_args", "crop arguments are required");
+            return;
+          }
+          auto get_string = [&](const char* key) -> std::string {
+            auto it = args->find(flutter::EncodableValue(key));
+            if (it == args->end()) return {};
+            const auto* value = std::get_if<std::string>(&it->second);
+            return value == nullptr ? std::string() : *value;
+          };
+          auto get_int = [&](const char* key) -> int {
+            auto it = args->find(flutter::EncodableValue(key));
+            if (it == args->end()) return 0;
+            if (const auto* v = std::get_if<int32_t>(&it->second)) return *v;
+            if (const auto* v = std::get_if<int64_t>(&it->second)) return static_cast<int>(*v);
+            if (const auto* v = std::get_if<double>(&it->second)) return static_cast<int>(*v);
+            return 0;
+          };
+          try {
+            result->Success(flutter::EncodableValue(CropPng(
+                get_string("path"), get_int("x"), get_int("y"),
+                get_int("width"), get_int("height"))));
+          } catch (const std::exception& e) {
+            result->Error("crop_failed", e.what());
+          } catch (...) {
+            result->Error("crop_failed", "image crop failed");
+          }
+          return;
         }
+        result->NotImplemented();
       });
 
   SetChildContent(flutter_controller_->view()->GetNativeWindow());

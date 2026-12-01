@@ -11,6 +11,22 @@ import 'package:t5_plan/ui/widgets/ocr_dialog.dart';
 void main() {
   windowsOcrAdapterTest();
 
+  test('Android OCR adapter invokes native method channel', () async {
+    const channel = MethodChannel('com.t5plan.app/ocr');
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+      expect(call.method, 'recognizeImage');
+      return {'text': 'ML Kit 文本'};
+    });
+    addTearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, null);
+    });
+    final result = await AndroidOcrService().recognizeImage('/tmp/a.png');
+    expect(result.text, 'ML Kit 文本');
+    expect(result.provider, 'ML Kit');
+  });
+
   test('OCR helper accepts image extensions only', () {
     expect(isSupportedOcrImage(r'C:	mp.PNG'), isTrue);
     expect(isSupportedOcrImage('/tmp/a.jpeg'), isTrue);

@@ -177,23 +177,42 @@ final gamificationProvider =
 );
 
 class TaskOrderNotifier extends Notifier<List<String>> {
+  Timer? _pushTimer;
+  bool _pushing = false;
+  bool _pendingPush = false;
+
   @override
-  List<String> build() => ref.read(appPreferencesProvider).taskManualOrder;
+  List<String> build() {
+    ref.onDispose(() => _pushTimer?.cancel());
+    return ref.read(appPreferencesProvider).taskManualOrder;
+  }
+
+  void _save(List<String> next) {
+    final prefs = ref.read(appPreferencesProvider);
+    prefs.taskManualOrder = next;
+    prefs.taskManualOrderUpdatedAt = DateTime.now().millisecondsSinceEpoch;
+    state = List.unmodifiable(next);
+    if (prefs.taskManualOrderSync) {
+      _pushTimer?.cancel();
+      _pushTimer = Timer(const Duration(milliseconds: 600), () {
+        unawaited(pushToServer());
+      });
+    }
+  }
 
   Future<void> ensureLoaded() async {
     if (state.isNotEmpty) return;
     final ids = await ref.read(taskRepositoryProvider).allOpenTaskIds();
     if (ids.isEmpty) return;
-    ref.read(appPreferencesProvider).taskManualOrder = ids;
+    final prefs = ref.read(appPreferencesProvider);
+    prefs.taskManualOrder = ids;
     state = List.unmodifiable(ids);
   }
 
   void ensureIds(Iterable<String> ids) {
     final missing = ids.where((id) => id.isNotEmpty && !state.contains(id)).toList();
     if (missing.isEmpty) return;
-    final next = [...state, ...missing];
-    ref.read(appPreferencesProvider).taskManualOrder = next;
-    state = List.unmodifiable(next);
+    _save([...state, ...missing]);
   }
 
   void move(String activeId, String targetId, {required bool after}) {
@@ -206,8 +225,78 @@ class TaskOrderNotifier extends Notifier<List<String>> {
     } else {
       next.insert(after ? target + 1 : target, activeId);
     }
-    ref.read(appPreferencesProvider).taskManualOrder = next;
-    state = List.unmodifiable(next);
+    _save(next);
+  }
+
+  Future<void> pullFromServer() async {
+    final prefs = ref.read(appPreferencesProvider);
+    if (!prefs.taskManualOrderSync) return;
+    final token = await prefs.readToken();
+    if (token == null || token.isEmpty) return;
+    try {
+      final remote = await ref.read(apiClientProvider).getSettings();
+      final raw = (remote['settings'] as Map?)?['personalization'];
+      if (raw is! Map) {
+        if (state.isNotEmpty) await pushToServer(remote: remote);
+        return;
+      }
+      final serverOrder = [
+        for (final e in (raw['task_order'] as List? ?? const [])) e.toString(),
+      ];
+      final serverUpdatedAt = (raw['updated_at'] as num?)?.toInt() ?? 0;
+      final localUpdatedAt = prefs.taskManualOrderUpdatedAt;
+      if (serverUpdatedAt > localUpdatedAt) {
+        prefs.taskManualOrder = serverOrder;
+        prefs.taskManualOrderUpdatedAt = serverUpdatedAt;
+        state = List.unmodifiable(serverOrder);
+      } else if (localUpdatedAt > serverUpdatedAt && state.isNotEmpty) {
+        await pushToServer(remote: remote);
+      }
+    } catch (_) {
+      // Local order stays usable; next change or pull retries.
+    }
+  }
+
+  Future<void> pushToServer({Map<String, dynamic>? remote}) async {
+    final prefs = ref.read(appPreferencesProvider);
+    if (!prefs.taskManualOrderSync) return;
+    if (_pushing) {
+      _pendingPush = true;
+      return;
+    }
+    final token = await prefs.readToken();
+    if (token == null || token.isEmpty) return;
+    _pushing = true;
+    try {
+      remote ??= await ref.read(apiClientProvider).getSettings();
+      final existing = (remote['settings'] as Map?) ?? const {};
+      final settings = Map<String, dynamic>.from(existing);
+      settings['personalization'] = {
+        'task_order': state,
+        'updated_at': prefs.taskManualOrderUpdatedAt,
+      };
+      await ref.read(apiClientProvider).putSettings(
+            remote['timezone']?.toString() ?? prefs.timezone,
+            settings,
+          );
+    } catch (_) {
+      // The next move or pull retries.
+    } finally {
+      _pushing = false;
+      if (_pendingPush) {
+        _pendingPush = false;
+        unawaited(pushToServer());
+      }
+    }
+  }
+
+  Future<void> setSyncEnabled(bool enabled) async {
+    final prefs = ref.read(appPreferencesProvider);
+    prefs.taskManualOrderSync = enabled;
+    if (enabled) {
+      await pullFromServer();
+      if (state.isNotEmpty) await pushToServer();
+    }
   }
 }
 

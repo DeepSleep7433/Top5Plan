@@ -130,6 +130,24 @@ flutter test test/real_server_sync_test.dart
 | 后台同步系统调度 | 代码交付 | WorkManager 周期任务；未声称真机准点 |
 | APK 安装、启动、升级保留数据 | 未执行 | 无设备 |
 
+## 7.9 v1.9.0 排序云同步、区域截屏与 Android ML Kit（2026-12-01）
+
+| 项目 | 结果 | 说明 |
+| --- | --- | --- |
+| 手动排序云同步 | 通过（服务端往返+单元） | personalization.task_order，LWW |
+| 个性化开关 | 通过（编译） | 设置页可关闭同步 |
+| Snipaste 风格区域截屏 | 通过（编译） | 隐藏窗口、桌面捕获、框选、裁剪 |
+| OCR 上传框 | 通过 | widget 测试点击选择/截屏 |
+| 截图坐标映射 | 通过 | 单元测试 |
+| Windows OCR 冒烟 | 通过 | `T5 OCR SMOKE 12345` |
+| Android ML Kit | 通过（构建） | unbundled 中文模型 + sidecar 回退 |
+| 日历拖拽改期 | 通过（编译） | 月/周任务卡片可拖到日期格 |
+| Flutter 回归 | 通过 | 38 项测试 |
+| Go | 通过 | `go test ./...`、`go vet ./...` |
+| Windows 安装 | 通过 | `1.9.0+11` 覆盖安装并启动 |
+| Android 构建 | 通过 | `1.9.0` versionCode 11，v2 签名 |
+| 资源 | 通过 | Windows Private ~155 MiB；APK ~74.2 MiB |
+
 ## 7.8 v1.8.0 跨筛选排序、OCR 图片流程与签名（2026-12-01）
 
 | 项目 | 结果 | 说明 |

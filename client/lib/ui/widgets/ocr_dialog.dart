@@ -4,10 +4,12 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:window_manager/legacy.dart';
 
 import '../../core/ocr/ocr_service.dart';
 import '../../core/providers.dart';
 import 'common.dart';
+import 'screenshot_crop_dialog.dart';
 
 const _imageExtensions = {'.png', '.jpg', '.jpeg', '.webp', '.bmp', '.gif'};
 
@@ -26,17 +28,55 @@ Future<void> pickAndRecognize(BuildContext context, WidgetRef ref) async {
 
 Future<void> captureAndRecognize(BuildContext context, WidgetRef ref) async {
   if (!Platform.isWindows) {
-    await showNotice(context, '截屏识别目前仅支持 Windows');
+    await showNotice(context, '区域截屏识别目前仅支持 Windows');
     return;
   }
+  const channel = MethodChannel('com.t5plan.app/capture');
+  final wasFullScreen = await windowManager.isFullScreen();
+  final oldSize = await windowManager.getSize();
+  final oldPosition = await windowManager.getPosition();
+  String? screenPath;
   try {
-    const channel = MethodChannel('com.t5plan.app/capture');
-    final path = await channel.invokeMethod<String>('captureScreen');
-    if (path == null || path.isEmpty) {
+    // Hide T5 before capturing so the selected region contains the desktop,
+    // not the T5 window itself.
+    await windowManager.hide();
+    await Future<void>.delayed(const Duration(milliseconds: 280));
+    screenPath = await channel.invokeMethod<String>('captureScreen');
+    await windowManager.show();
+    await windowManager.setFullScreen(true);
+    await windowManager.focus();
+    if (screenPath == null || screenPath.isEmpty) {
       throw OcrException('屏幕截图失败');
     }
-    if (context.mounted) await recognizeImagePath(context, ref, path);
+    if (!context.mounted) return;
+    final rect = await showScreenshotCropDialog(context, screenPath);
+    if (!context.mounted) return;
+    await windowManager.setFullScreen(wasFullScreen);
+    if (!wasFullScreen) {
+      await windowManager.setSize(oldSize);
+      await windowManager.setPosition(oldPosition);
+    }
+    if (rect == null) return;
+    final cropped = await channel.invokeMethod<String>('cropImage', {
+      'path': screenPath,
+      'x': rect.left.round(),
+      'y': rect.top.round(),
+      'width': rect.width.round(),
+      'height': rect.height.round(),
+    });
+    if (cropped == null || cropped.isEmpty) {
+      throw OcrException('截取区域失败');
+    }
+    await recognizeImagePath(context, ref, cropped);
   } catch (e) {
+    try {
+      await windowManager.show();
+      await windowManager.setFullScreen(wasFullScreen);
+      if (!wasFullScreen) {
+        await windowManager.setSize(oldSize);
+        await windowManager.setPosition(oldPosition);
+      }
+    } catch (_) {}
     if (context.mounted) await showError(context, e);
   }
 }
@@ -54,6 +94,7 @@ Future<void> recognizeImagePath(
   final endpoint = prefs.ocrEndpoint.trim();
   final services = <OcrService>[
     if (Platform.isWindows) WindowsOcrService(),
+    if (Platform.isAndroid) AndroidOcrService(),
     if (endpoint.isNotEmpty) HttpOcrService(endpoint),
   ];
   if (services.isEmpty) {

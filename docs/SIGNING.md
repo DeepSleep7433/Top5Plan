@@ -30,3 +30,24 @@
 - 不把 `.pfx`、`.jks`、`key.properties` 或密码提交到 Git。
 - 不把自签名证书描述为“受信任的生产签名”。
 - 不绕过 Android SHA-256 校验或静默安装。
+
+## Windows 受信任 CA 申请
+
+受信任 Windows 代码签名证书没有面向闭源个人项目的免费方案。常见路径：
+
+1. 选择 CA：DigiCert、Sectigo、SSL.com、Certum、GlobalSign 等。
+2. 提交个人/组织身份材料，完成组织或扩展验证。
+3. 购买代码签名证书，通常要求私钥存放在硬件令牌或 HSM。
+4. 使用 `signtool sign /fd SHA256 /tr <timestamp-url> /td SHA256` 签名并时间戳。
+5. 持续构建需要把证书接入 CI 或安全签名服务。
+
+免费选项通常只面向开源项目（例如 SignPath Foundation 等），T5 当前是私有项目，不满足条件。Azure Trusted Signing 等云签名服务通常按月收费。
+
+Android 自签名 release keystore 完全免费；Google Play 上架需要一次性开发者注册费，不是签名证书费用。
+
+## Android 应用内更新
+
+- `AndroidApkInstaller` 已实现：HTTPS 下载、SHA-256 校验、FileProvider、系统安装器。
+- 1.8.0 起使用统一 release 签名，因此 1.8.0 → 1.9.0 及以后可以直接覆盖更新。
+- 1.7.0 及更早的 test 签名包无法覆盖升级到新签名，需要卸载旧版。
+- 当前环境没有 Android 真机/模拟器，应用内更新的真实覆盖安装尚未执行。

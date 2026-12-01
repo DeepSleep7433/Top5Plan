@@ -2,6 +2,16 @@
 
 更新时间：2026-11-30（UTC）
 
+## v1.9.0 排序云同步、区域截屏与 Android ML Kit（2026-12-01 实测）
+
+- 待办手动排序绑定账号，写入 `personalization.task_order`，设置页可开关同步，LWW。
+- Windows 截图改为 Snipaste 风格：隐藏窗口、捕获桌面、全屏框选、原生裁剪、OCR。
+- 设置页新增 OCR 上传框；OCR 上传框和截图坐标映射有 widget/单元测试。
+- Android 接入 unbundled ML Kit（中文）并保留 HTTPS sidecar 回退；APK 约 74.2 MiB。
+- 日历月/周视图任务卡片可拖到日期格改期。
+- Windows `1.9.0+11` 覆盖安装并启动，Private Bytes 约 155 MiB。
+- Flutter 38 项测试、Go 测试和 vet 通过。
+
 ## v1.8.0 跨筛选排序、OCR 图片流程与签名（2026-12-01 实测）
 
 - 普通待办列表新增跨筛选本地手动拖拽排序；排序保存在本机，不进入同步实体。
