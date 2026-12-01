@@ -1,4 +1,4 @@
-import 'package:audioplayers/audioplayers.dart';
+import 'package:flutter/services.dart';
 
 /// Stable event contract for an optional incentive layer.
 ///
@@ -109,11 +109,13 @@ class GamificationState {
     this.points = 0,
     this.counters = const {},
     this.unlocked = const {},
+    this.updatedAt = 0,
   });
 
   final int points;
   final Map<String, int> counters;
   final Set<String> unlocked;
+  final int updatedAt;
 
   int get level => points ~/ 100 + 1;
   int get nextLevelPoints => level * 100;
@@ -124,12 +126,11 @@ class GamificationState {
 class AchievementAudio {
   AchievementAudio();
 
-  final AudioPlayer _player = AudioPlayer();
+  static const _channel = MethodChannel('com.t5plan.app/sound');
 
   Future<void> play() async {
     try {
-      await _player.stop();
-      await _player.play(AssetSource('sounds/mission_complete.wav'));
+      await _channel.invokeMethod<void>('playAchievement');
     } catch (_) {
       // Audio is an optional reward. Never break task completion because the
       // platform audio backend is unavailable.

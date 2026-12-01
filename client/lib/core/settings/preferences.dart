@@ -33,6 +33,7 @@ class AppPreferences {
   static const _kGamificationUnlocked = 'gamification_unlocked';
   static const _kGamificationSound = 'gamification_sound';
   static const _kOcrEndpoint = 'ocr_endpoint';
+  static const _kGamificationUpdatedAt = 'gamification_updated_at';
 
   static Future<AppPreferences> load() async {
     final prefs = await SharedPreferences.getInstance();
@@ -125,6 +126,11 @@ class AppPreferences {
   String get ocrEndpoint => _prefs.getString(_kOcrEndpoint) ?? '';
 
   set ocrEndpoint(String value) => _prefs.setString(_kOcrEndpoint, value.trim());
+
+  int get gamificationUpdatedAt => _prefs.getInt(_kGamificationUpdatedAt) ?? 0;
+
+  set gamificationUpdatedAt(int value) =>
+      _prefs.setInt(_kGamificationUpdatedAt, value);
   set timezone(String v) => _prefs.setString(_kTimezone, v);
 
   int get focusMinutes => _prefs.getInt(_kFocusMinutes) ?? 25;

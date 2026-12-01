@@ -24,6 +24,46 @@ class WeeklySummary {
   final int decisions;
 }
 
+class WeeklyDayMetric {
+  const WeeklyDayMetric({
+    required this.date,
+    required this.completedTasks,
+    required this.focusSeconds,
+    required this.reviewed,
+  });
+
+  final String date;
+  final int completedTasks;
+  final int focusSeconds;
+  final bool reviewed;
+}
+
+class FocusTaskEntry {
+  const FocusTaskEntry({
+    required this.taskId,
+    required this.title,
+    required this.seconds,
+  });
+
+  final String? taskId;
+  final String title;
+  final int seconds;
+}
+
+class WeeklyDetail {
+  const WeeklyDetail({
+    required this.summary,
+    required this.days,
+    required this.focusTasks,
+    required this.openIssues,
+  });
+
+  final WeeklySummary summary;
+  final List<WeeklyDayMetric> days;
+  final List<FocusTaskEntry> focusTasks;
+  final List<Issue> openIssues;
+}
+
 class TaskRepository {
   TaskRepository({
     required this.db,
@@ -916,6 +956,133 @@ class TaskRepository {
       reviewDays: reviewDays,
       decisions: decisions,
     );
+  }
+
+  Future<WeeklyDetail> weeklyDetail(String date) async {
+    final day = DateTime.parse(date);
+    final startDate = businessDateOf(
+      day.subtract(Duration(days: day.weekday - 1)),
+    );
+    final endDate = businessDateOf(
+      day.add(Duration(days: 8 - day.weekday)),
+    );
+    final start = DateTime.parse('${startDate}T00:00:00Z');
+    final end = DateTime.parse('${endDate}T00:00:00Z');
+    final summary = await weeklySummary(date);
+
+    final focusRows = await db.customSelect(
+      "SELECT date(started_at,'unixepoch','localtime') AS day, "
+      'COALESCE(SUM(effective_seconds),0) AS seconds FROM focus_records '
+      'WHERE deleted=0 AND started_at >= ? AND started_at < ? GROUP BY day',
+      variables: [Variable.withDateTime(start.toUtc()), Variable.withDateTime(end.toUtc())],
+      readsFrom: {db.focusRecords},
+    ).get();
+    final completedRows = await db.customSelect(
+      "SELECT date(completed_at,'unixepoch','localtime') AS day, COUNT(*) AS count "
+      'FROM tasks WHERE deleted=0 AND completed_at IS NOT NULL '
+      'AND completed_at >= ? AND completed_at < ? GROUP BY day',
+      variables: [Variable.withDateTime(start.toUtc()), Variable.withDateTime(end.toUtc())],
+      readsFrom: {db.tasks},
+    ).get();
+    final reviewRows = await (db.select(db.dailyReviews)
+          ..where((t) =>
+              t.deleted.equals(false) &
+              t.businessDate.isBiggerOrEqualValue(startDate) &
+              t.businessDate.isSmallerThanValue(endDate)))
+        .get();
+    final focusByDayMap = {
+      for (final row in focusRows)
+        row.data['day']?.toString() ?? '': (row.data['seconds'] as num?)?.toInt() ?? 0,
+    };
+    final completedByDayMap = {
+      for (final row in completedRows)
+        row.data['day']?.toString() ?? '': (row.data['count'] as num?)?.toInt() ?? 0,
+    };
+    final reviewedDays = reviewRows.map((e) => e.businessDate).toSet();
+    final days = <WeeklyDayMetric>[];
+    for (var i = 0; i < 7; i++) {
+      final d = startDate.isEmpty
+          ? ''
+          : businessDateOf(DateTime.parse(startDate).add(Duration(days: i)));
+      days.add(WeeklyDayMetric(
+        date: d,
+        completedTasks: completedByDayMap[d] ?? 0,
+        focusSeconds: focusByDayMap[d] ?? 0,
+        reviewed: reviewedDays.contains(d),
+      ));
+    }
+
+    final taskRows = await db.customSelect(
+      'SELECT f.task_id, COALESCE(t.title, ?) AS title, '
+      'COALESCE(SUM(f.effective_seconds),0) AS seconds '
+      'FROM focus_records f LEFT JOIN tasks t ON t.id = f.task_id '
+      'WHERE f.deleted=0 AND f.started_at >= ? AND f.started_at < ? '
+      'GROUP BY f.task_id, t.title ORDER BY seconds DESC LIMIT 5',
+      variables: [
+        Variable.withString('未关联任务'),
+        Variable.withDateTime(start.toUtc()),
+        Variable.withDateTime(end.toUtc()),
+      ],
+      readsFrom: {db.focusRecords, db.tasks},
+    ).get();
+    final focusTasks = [
+      for (final row in taskRows)
+        FocusTaskEntry(
+          taskId: row.data['task_id']?.toString(),
+          title: row.data['title']?.toString() ?? '未关联任务',
+          seconds: (row.data['seconds'] as num?)?.toInt() ?? 0,
+        ),
+    ];
+
+    final openIssues = await (db.select(db.issues)
+          ..where((t) =>
+              t.deleted.equals(false) &
+              t.status.isIn([IssueStatus.thinking.value, IssueStatus.queued.value]))
+          ..orderBy([(t) => OrderingTerm.desc(t.updatedAt)])
+          ..limit(8))
+        .get();
+    return WeeklyDetail(
+      summary: summary,
+      days: days,
+      focusTasks: focusTasks,
+      openIssues: openIssues,
+    );
+  }
+
+  /// Carry unresolved issues into today's decision slots. Existing slots are
+  /// preserved; only free slots are filled. Issues remain open but are marked
+  /// queued so they are visible in the daily agenda.
+  Future<int> carryOverOpenIssuesToDate(String date) async {
+    final existing = await (db.select(db.decisions)
+          ..where((t) => t.businessDate.equals(date) & t.deleted.equals(false)))
+        .get();
+    final used = existing.map((e) => e.slot).toSet();
+    final issues = await (db.select(db.issues)
+          ..where((t) =>
+              t.deleted.equals(false) &
+              t.status.isIn([IssueStatus.thinking.value, IssueStatus.queued.value]))
+          ..orderBy([(t) => OrderingTerm.asc(t.updatedAt)])
+          ..limit(5))
+        .get();
+    var carried = 0;
+    for (final issue in issues) {
+      final slot = [1, 2, 3, 4, 5].where((s) => !used.contains(s)).firstOrNull;
+      if (slot == null) break;
+      await saveDecision(
+        date: date,
+        slot: slot,
+        decisionText: issue.title,
+        rationale: issue.initialJudgment,
+        participation: AiParticipation.none,
+        linkedIssueId: issue.id,
+      );
+      if (issue.status != IssueStatus.queued.value) {
+        await setIssueStatus(issue.id, IssueStatus.queued);
+      }
+      used.add(slot);
+      carried++;
+    }
+    return carried;
   }
 
   // ---------------------------------------------------------------------------

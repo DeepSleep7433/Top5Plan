@@ -71,6 +71,28 @@ void main() {
     expect(summary.decisions, greaterThanOrEqualTo(1));
   });
 
+  test('weekly detail exposes focus tasks and carries open issues into decisions', () async {
+    final today = todayBusinessDate();
+    final task = await repo.createTask(title: '周详情任务');
+    final now = DateTime.now();
+    await repo.addFocusRecord(
+      taskId: task.id,
+      startedAt: now.subtract(const Duration(minutes: 20)),
+      endedAt: now,
+      label: '周详情专注',
+    );
+    final issue = await repo.createIssue(title: '未解决问题');
+    final detail = await repo.weeklyDetail(today);
+    expect(detail.focusTasks.any((e) => e.title == '周详情任务'), isTrue);
+    expect(detail.openIssues.map((e) => e.id), contains(issue.id));
+    final carried = await repo.carryOverOpenIssuesToDate(today);
+    expect(carried, greaterThanOrEqualTo(1));
+    final decisions = await (db.select(db.decisions)
+          ..where((t) => t.businessDate.equals(today)))
+        .get();
+    expect(decisions.any((d) => d.linkedIssueId == issue.id), isTrue);
+  });
+
   test('overlapping focus records keep full duration but de-duplicate effective time', () async {
     final start = DateTime.utc(2026, 11, 16, 2, 0);
     final first = await repo.addFocusRecord(

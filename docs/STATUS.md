@@ -2,6 +2,16 @@
 
 更新时间：2026-11-30（UTC）
 
+## v1.7.0 原生 OCR、桌面交互与 P1 收尾（2026-12-01 实测）
+
+- Windows 原生 OCR 通过 `Windows.Media.Ocr` 接入，不打包模型；Android 仅保留 HTTPS sidecar。
+- 待办支持右键菜单、方向键导航、批量归档/删除顶部撤销。
+- 积分/成就写入 account_settings.gamification，服务端校验并 last-write-wins 同步。
+- 复盘页新增本周详情、未解决议程承接为今日决策。
+- 专注统计按任务可点击打开任务详情。
+- 移除 audioplayers，改用原生音效通道；Windows Private Bytes 约 151 MiB，Release 约 37 MiB，APK 约 73.4 MiB。
+- Windows `1.7.0+9` 覆盖安装并启动；Flutter 32 项测试、Go 测试和 vet 通过。
+
 ## v1.6.0 交互、OCR 与激励层（2026-11-30 实测）
 
 - 待办行支持鼠标悬停显示删除、归档、更多菜单；删除/归档后顶部通知可撤销。

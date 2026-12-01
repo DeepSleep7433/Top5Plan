@@ -182,6 +182,12 @@ func TestSettingsWorkflowStepsRoundTrip(t *testing.T) {
 				{"id": "custom-focus", "title": "深度工作", "action": "focus_timer"},
 				{"id": "default-review", "title": "复盘", "action": "review"},
 			},
+			"gamification": map[string]any{
+				"points":     120,
+				"counters":   map[string]int{"taskCompleted": 3, "points": 120},
+				"unlocked":   []string{"first_task"},
+				"updated_at": 1700000000000,
+			},
 		},
 	}
 	resp, body := request(t, ts, token, "PUT", "/api/v1/settings", payload)
@@ -200,5 +206,12 @@ func TestSettingsWorkflowStepsRoundTrip(t *testing.T) {
 	second := steps[1].(map[string]any)
 	if second["title"] != "深度工作" || second["action"] != "focus_timer" {
 		t.Fatalf("workflow step = %+v", second)
+	}
+	gamification := settings["gamification"].(map[string]any)
+	if gamification["points"].(float64) != 120 {
+		t.Fatalf("gamification = %+v", gamification)
+	}
+	if gamification["updated_at"].(float64) != 1700000000000 {
+		t.Fatalf("gamification updated_at = %+v", gamification)
 	}
 }

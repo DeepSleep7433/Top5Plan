@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
@@ -77,6 +79,8 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
                 _ReviewSummary(filled: filled, review: review),
                 const SizedBox(height: 10),
                 _WeeklySummaryCard(summary: weekly.value, loading: weekly.isLoading),
+                const SizedBox(height: 10),
+                _WeeklyDetailCard(date: _date),
                 const SizedBox(height: 12),
               ],
             ),
@@ -329,6 +333,143 @@ class _WeekMetric extends StatelessWidget {
             style: const TextStyle(fontSize: 10.5, color: AppColors.muted)),
       ],
     );
+  }
+}
+
+class _WeeklyDetailCard extends ConsumerWidget {
+  const _WeeklyDetailCard({required this.date});
+  final String date;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final detail = ref.watch(weeklyDetailProvider(date));
+    return SectionCard(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      child: detail.when(
+        loading: () => const LinearProgressIndicator(minHeight: 3),
+        error: (e, _) => Text('本周详情加载失败：$e',
+            style: const TextStyle(fontSize: 11, color: AppColors.danger)),
+        data: (data) {
+          final maxFocus = data.days.fold<int>(
+            1,
+            (m, d) => math.max(m, d.focusSeconds),
+          );
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const SectionTitle('本周详情', subtitle: '每日节奏、专注任务与未解决议程'),
+              const SizedBox(height: 10),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  for (final d in data.days)
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 3),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: [
+                            Text(
+                              '${(d.focusSeconds / 60).round()}m',
+                              style: const TextStyle(fontSize: 9, color: AppColors.muted),
+                            ),
+                            const SizedBox(height: 3),
+                            Container(
+                              height: 8 + 28 * (d.focusSeconds / maxFocus),
+                              decoration: BoxDecoration(
+                                color: d.reviewed ? AppColors.success : AppColors.blue,
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              d.date.substring(5),
+                              style: const TextStyle(fontSize: 9, color: AppColors.muted),
+                            ),
+                            Text(
+                              '${d.completedTasks} 完成',
+                              style: const TextStyle(fontSize: 8.5, color: AppColors.muted),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              const Text('专注最多的任务', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 6),
+              if (data.focusTasks.isEmpty)
+                const Text('本周还没有专注记录', style: TextStyle(fontSize: 11, color: AppColors.muted))
+              else
+                for (final f in data.focusTasks)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 4),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.timer_outlined, size: 14, color: AppColors.muted),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(f.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 11.5)),
+                        ),
+                        Text(formatDuration(f.seconds),
+                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+                      ],
+                    ),
+                  ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  const Expanded(
+                    child: Text('未解决议程',
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                  ),
+                  if (data.openIssues.isNotEmpty)
+                    TextButton.icon(
+                      onPressed: () => _carry(context, ref),
+                      icon: const Icon(Icons.arrow_forward, size: 15),
+                      label: const Text('承接为今日决策'),
+                    ),
+                ],
+              ),
+              if (data.openIssues.isEmpty)
+                const Text('没有未解决问题', style: TextStyle(fontSize: 11, color: AppColors.muted))
+              else
+                for (final issue in data.openIssues)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 4),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.help_outline, size: 14, color: AppColors.warning),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(issue.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 11.5)),
+                        ),
+                        Text(IssueStatus.fromValue(issue.status).label,
+                            style: const TextStyle(fontSize: 9.5, color: AppColors.muted)),
+                      ],
+                    ),
+                  ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Future<void> _carry(BuildContext context, WidgetRef ref) async {
+    final count = await ref.read(taskRepositoryProvider).carryOverOpenIssuesToDate(date);
+    ref.invalidate(weeklyDetailProvider(date));
+    ref.invalidate(issuesProvider);
+    if (context.mounted) {
+      showTopNotice(context, count == 0 ? '今日决策槽已满，未承接新问题' : '已承接 $count 个未解决问题到今日决策');
+    }
   }
 }
 

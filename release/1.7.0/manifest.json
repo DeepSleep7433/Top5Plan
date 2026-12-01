@@ -1,0 +1,62 @@
+{
+  "product": "T5 决策与待办",
+  "version": "1.7.0",
+  "build_number": 9,
+  "release_date": "2026-12-01",
+  "status": "engineering-delivery-with-documented-blockers",
+  "production": {
+    "client_base_url": "https://hmsmiyu.com/t5",
+    "healthcheck": "https://hmsmiyu.com/t5/readyz",
+    "download_page": "https://t5plan.com/download/",
+    "server_version": "1.7.0",
+    "auto_deploy": "Gitea main -> HK t5-autodeploy.timer every 2 minutes"
+  },
+  "artifacts": {
+    "windows_exe_installer": "windows/t5-setup-1.7.0-x64.exe",
+    "windows_portable": "windows/t5-windows-release-portable.zip",
+    "android_apk": "android/t5-plan-android-release-test.apk"
+  },
+  "checksums": "SHA256SUMS.txt",
+  "signing": {
+    "windows_exe_installer": "unsigned-test-build",
+    "android_apk": "test-keystore",
+    "windows_msix": "not-included-in-1.7.0"
+  },
+  "update_announcement": {
+    "client_endpoint": "/t5/api/v1/app-updates/latest",
+    "windows_download": "https://hmsmiyu.com/t5/dl/1.7.0/t5-setup-1.7.0-x64.exe",
+    "android_download": "https://hmsmiyu.com/t5/dl/1.7.0/t5-plan-android-release-test.apk",
+    "windows_sha256": "dcd05b0245dfca7a0930b373cc2604d1fa3ff204cac583edff06c95d30829b6d",
+    "android_sha256": "04e4138e99af2623f05fb93cb6c432180ac8a5f49cffd00a7da6d192f7441a66",
+    "client_check": "manual + startup/resume + every 6 hours",
+    "auto_install": false,
+    "android_install": "HTTPS download -> SHA-256 verification -> FileProvider -> system installer"
+  },
+  "features": [
+    "Windows native OCR via Windows.Media.Ocr",
+    "Android OCR sidecar only, no ML Kit dependency",
+    "task row right-click menu and keyboard arrow navigation",
+    "batch archive/delete undo notices",
+    "points and achievements synced through account settings (LWW)",
+    "weekly detail with unresolved issue carry-over",
+    "focus record to task detail navigation",
+    "native sound channels replacing audioplayers"
+  ],
+  "verified": [
+    "flutter test --no-pub: 32 tests passed",
+    "go test ./...: passed",
+    "go vet ./...: passed",
+    "Windows 1.7.0+9 covered install and launch",
+    "Windows private bytes ~151 MiB after 60s",
+    "Windows release directory ~37 MiB",
+    "Android APK ~73.4 MiB, v2 signature, versionCode 9"
+  ],
+  "known_blockers": [
+    "ordinary task list drag reorder across filters is not implemented",
+    "Windows native OCR image-picker flow is not automation-tested end-to-end",
+    "Android OCR requires an HTTPS sidecar",
+    "points sync is last-write-wins",
+    "Windows and Android use test signing",
+    "Android real-device install/update/background scheduling not executed"
+  ]
+}

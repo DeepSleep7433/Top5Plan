@@ -974,9 +974,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final picked = await FilePicker.platform.pickFiles(type: FileType.image);
     final path = picked?.files.single.path;
     if (path == null || !mounted) return;
-    final service = HttpOcrService(endpoint);
-    if (!service.available) {
-      await showNotice(context, 'OCR 接口尚未配置。模块和接口已预留，可接入本地引擎或远程 OCR sidecar。');
+    final services = <OcrService>[
+      if (Platform.isWindows) WindowsOcrService(),
+      if (endpoint.isNotEmpty) HttpOcrService(endpoint),
+    ];
+    if (services.isEmpty) {
+      await showNotice(context, 'OCR 接口尚未配置。Android 可配置远程 OCR sidecar；Windows 会优先使用系统 OCR。');
       return;
     }
     showDialog<void>(
@@ -985,7 +988,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       builder: (_) => const Center(child: CircularProgressIndicator(strokeWidth: 2)),
     );
     try {
-      final result = await service.recognizeImage(path);
+      OcrResult? result;
+      Object? lastError;
+      for (final service in services) {
+        try {
+          result = await service.recognizeImage(path);
+          break;
+        } catch (e) {
+          lastError = e;
+        }
+      }
+      if (result == null) throw lastError ?? OcrException('OCR 识别失败');
       if (!mounted) return;
       Navigator.of(context, rootNavigator: true).pop();
       final textController = TextEditingController(text: result.text);

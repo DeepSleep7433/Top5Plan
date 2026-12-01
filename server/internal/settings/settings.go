@@ -20,15 +20,23 @@ type WorkflowStep struct {
 }
 
 type Settings struct {
-	AIDailyLimit        int            `json:"ai_daily_limit"`
-	DailyReportEnabled  bool           `json:"daily_report_enabled"`
-	DailyReportTime     string         `json:"daily_report_time"`
-	WeeklyReportEnabled bool           `json:"weekly_report_enabled"`
-	WeeklyReportTime    string         `json:"weekly_report_time"`
-	ExcludedLists       []string       `json:"excluded_lists"`
-	ExcludedEntityIDs   []string       `json:"excluded_entity_ids"`
-	DefaultAIConfigID   string         `json:"default_ai_config_id,omitempty"`
-	WorkflowSteps       []WorkflowStep `json:"workflow_steps,omitempty"`
+	AIDailyLimit        int             `json:"ai_daily_limit"`
+	DailyReportEnabled  bool            `json:"daily_report_enabled"`
+	DailyReportTime     string          `json:"daily_report_time"`
+	WeeklyReportEnabled bool            `json:"weekly_report_enabled"`
+	WeeklyReportTime    string          `json:"weekly_report_time"`
+	ExcludedLists       []string        `json:"excluded_lists"`
+	ExcludedEntityIDs   []string        `json:"excluded_entity_ids"`
+	DefaultAIConfigID   string          `json:"default_ai_config_id,omitempty"`
+	WorkflowSteps       []WorkflowStep  `json:"workflow_steps,omitempty"`
+	Gamification        *Gamification   `json:"gamification,omitempty"`
+}
+
+type Gamification struct {
+	Points    int            `json:"points"`
+	Counters  map[string]int `json:"counters"`
+	Unlocked  []string       `json:"unlocked"`
+	UpdatedAt int64          `json:"updated_at"`
 }
 
 type Service struct{ Store *store.Store }
@@ -79,6 +87,33 @@ func (s *Service) Put(ctx context.Context, in Settings) (Settings, error) {
 	}
 	if in.ExcludedEntityIDs == nil {
 		in.ExcludedEntityIDs = []string{}
+	}
+	// Older clients omit gamification. Preserve the existing account value
+	// rather than erasing another device's points and achievements.
+	if in.Gamification == nil {
+		current, err := s.Get(ctx)
+		if err == nil {
+			in.Gamification = current.Gamification
+		}
+	} else {
+		if in.Gamification.Points < 0 || in.Gamification.Points > 100000000 {
+			return Settings{}, errors.New("gamification points must be 0..100000000")
+		}
+		if len(in.Gamification.Counters) > 50 {
+			return Settings{}, errors.New("gamification counters must contain at most 50 keys")
+		}
+		if len(in.Gamification.Unlocked) > 100 {
+			return Settings{}, errors.New("gamification unlocked must contain at most 100 items")
+		}
+		if in.Gamification.UpdatedAt < 0 {
+			return Settings{}, errors.New("gamification updated_at must be non-negative")
+		}
+		if in.Gamification.Counters == nil {
+			in.Gamification.Counters = map[string]int{}
+		}
+		if in.Gamification.Unlocked == nil {
+			in.Gamification.Unlocked = []string{}
+		}
 	}
 	// Older clients omit workflow_steps. Preserve the existing account values
 	// rather than erasing another device's custom workflow.

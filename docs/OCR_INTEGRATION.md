@@ -54,9 +54,13 @@ Content-Type: application/json
 - 复制识别结果
 - 存为问题箱条目
 
+## 已实现
+
+- Windows：`Windows.Media.Ocr`，通过 runner MethodChannel `com.t5plan.app/ocr`。
+- Android：仅 HTTP sidecar，接口必须使用 HTTPS。
+
 ## 后续可替换实现
 
-- Windows 原生 `Windows.Media.Ocr`
 - Android ML Kit Text Recognition
 - 本机 Tesseract
 - 远程 OCR sidecar / 多模态模型

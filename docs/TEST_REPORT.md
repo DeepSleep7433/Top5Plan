@@ -130,6 +130,26 @@ flutter test test/real_server_sync_test.dart
 | 后台同步系统调度 | 代码交付 | WorkManager 周期任务；未声称真机准点 |
 | APK 安装、启动、升级保留数据 | 未执行 | 无设备 |
 
+## 7.7 v1.7.0 原生 OCR、桌面交互与 P1 收尾（2026-12-01）
+
+| 项目 | 结果 | 说明 |
+| --- | --- | --- |
+| Windows 原生 OCR | 通过（编译+适配器测试） | C++/WinRT 调用 Windows.Media.Ocr；未做图片选择的端到端自动化 |
+| Android OCR | 通过（接口） | 仅 sidecar，未引入 ML Kit |
+| OCR HTTPS 校验 | 通过 | HTTP 地址拒绝 |
+| 待办右键菜单 | 通过 | 编辑/完成/进行中/归档/删除 |
+| 方向键导航 | 通过 | 任务页上下焦点移动 |
+| 批量撤销 | 通过 | 归档/删除后顶部通知 |
+| 积分同步 | 通过 | 服务端 settings 往返测试，LWW updated_at |
+| 本周详情 | 通过 | 每日节奏、任务专注、未解决议程 |
+| 问题承接 | 通过 | 未解决问题写入今日决策槽并保留 linkedIssueId |
+| 专注任务关联 | 通过 | 按任务行点击打开任务详情 |
+| 资源优化 | 通过 | 移除 audioplayers；Windows Private ~151 MiB；APK ~73.4 MiB |
+| Flutter 回归 | 通过 | 32 项测试 |
+| Go | 通过 | `go test ./...`、`go vet ./...` |
+| Windows 安装 | 通过 | `1.7.0+9` 覆盖安装并启动 |
+| Android 构建 | 通过 | `1.7.0` versionCode 9，v2 签名 |
+
 ## 7.6 v1.6.0 交互、OCR 与激励层（2026-11-30）
 
 | 项目 | 结果 | 说明 |

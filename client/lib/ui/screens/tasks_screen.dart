@@ -51,6 +51,10 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
         const SingleActivator(LogicalKeyboardKey.keyN, control: true): () =>
             openTaskEditor(context, ref),
         const SingleActivator(LogicalKeyboardKey.slash): () => _searchFocus.requestFocus(),
+        const SingleActivator(LogicalKeyboardKey.arrowDown): () =>
+            FocusScope.of(context).nextFocus(),
+        const SingleActivator(LogicalKeyboardKey.arrowUp): () =>
+            FocusScope.of(context).previousFocus(),
         const SingleActivator(LogicalKeyboardKey.escape): () {
           if (_selectionMode) {
             setState(() {
@@ -354,21 +358,43 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
   }
 
   Future<void> _batchArchive() async {
-    await ref.read(taskRepositoryProvider).archiveTasks(_selected.toList());
+    final ids = _selected.toList();
+    final repo = ref.read(taskRepositoryProvider);
+    await repo.archiveTasks(ids);
     setState(() {
       _selectionMode = false;
       _selected.clear();
     });
+    if (!mounted) return;
+    showTopNotice(
+      context,
+      '已归档 ${ids.length} 项',
+      actionLabel: '撤销',
+      onAction: () => repo.unarchiveTasks(ids),
+    );
   }
 
   Future<void> _batchDelete() async {
-    for (final id in _selected.toList()) {
-      await ref.read(taskRepositoryProvider).deleteTaskGroup(id);
+    final ids = _selected.toList();
+    final repo = ref.read(taskRepositoryProvider);
+    for (final id in ids) {
+      await repo.deleteTaskGroup(id);
     }
     setState(() {
       _selectionMode = false;
       _selected.clear();
     });
+    if (!mounted) return;
+    showTopNotice(
+      context,
+      '已移到回收站 ${ids.length} 项',
+      actionLabel: '撤销',
+      onAction: () {
+        for (final id in ids) {
+          repo.restoreTaskGroup(id);
+        }
+      },
+    );
   }
 }
 
@@ -516,6 +542,47 @@ class _TaskRowState extends State<_TaskRow> {
     );
   }
 
+  Future<void> _showContextMenu(Offset position) async {
+    final overlay = Overlay.of(context).context.findRenderObject() as RenderBox?;
+    if (overlay == null) return;
+    final selected = await showMenu<String>(
+      context: context,
+      position: RelativeRect.fromRect(
+        position & const Size(1, 1),
+        Offset.zero & overlay.size,
+      ),
+      items: [
+        const PopupMenuItem(value: 'edit', child: Text('编辑')),
+        if (widget.task.status != TaskStatus.done.value)
+          const PopupMenuItem(value: 'complete', child: Text('完成')),
+        if (widget.task.status == TaskStatus.todo.value)
+          const PopupMenuItem(value: 'doing', child: Text('标记进行中')),
+        const PopupMenuItem(value: 'archive', child: Text('归档')),
+        const PopupMenuItem(value: 'delete', child: Text('移到回收站')),
+      ],
+    );
+    if (selected == null || !mounted) return;
+    switch (selected) {
+      case 'edit':
+        widget.onOpen();
+        break;
+      case 'complete':
+        widget.onCompleted();
+        break;
+      case 'doing':
+        await ProviderScope.containerOf(context)
+            .read(taskRepositoryProvider)
+            .setTaskStatus(widget.task.id, TaskStatus.doing);
+        break;
+      case 'archive':
+        await _archive();
+        break;
+      case 'delete':
+        await _delete();
+        break;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final task = widget.task;
@@ -526,7 +593,9 @@ class _TaskRowState extends State<_TaskRow> {
     return MouseRegion(
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
-      child: AnimatedContainer(
+      child: GestureDetector(
+        onSecondaryTapDown: (details) => _showContextMenu(details.globalPosition),
+        child: AnimatedContainer(
         duration: AppDurations.fast,
         curve: Curves.easeOut,
         decoration: BoxDecoration(
@@ -648,6 +717,7 @@ class _TaskRowState extends State<_TaskRow> {
                   ),
               ],
             ),
+          ),
           ),
         ),
       ),

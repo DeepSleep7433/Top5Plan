@@ -28,16 +28,99 @@ final gamificationSinkProvider =
     Provider<GamificationSink>((ref) => const NoopGamificationSink());
 
 class GamificationNotifier extends Notifier<GamificationState> {
-  final AchievementAudio _audio = AchievementAudio();
+  AchievementAudio? _audio;
+  Timer? _pushTimer;
+  bool _pushing = false;
+  bool _pendingPush = false;
 
   @override
   GamificationState build() {
+    ref.onDispose(() => _pushTimer?.cancel());
     final prefs = ref.read(appPreferencesProvider);
     return GamificationState(
       points: prefs.gamificationPoints,
       counters: prefs.gamificationCounters,
       unlocked: prefs.gamificationUnlocked,
+      updatedAt: prefs.gamificationUpdatedAt,
     );
+  }
+
+  void _schedulePush() {
+    _pushTimer?.cancel();
+    _pushTimer = Timer(const Duration(milliseconds: 500), () {
+      unawaited(pushToServer());
+    });
+  }
+
+  Future<void> pullFromServer() async {
+    final prefs = ref.read(appPreferencesProvider);
+    final token = await prefs.readToken();
+    if (token == null || token.isEmpty) return;
+    try {
+      final remote = await ref.read(apiClientProvider).getSettings();
+      final raw = (remote['settings'] as Map?)?['gamification'];
+      if (raw is! Map) {
+        await pushToServer(remote: remote);
+        return;
+      }
+      final server = GamificationState(
+        points: (raw['points'] as num?)?.toInt() ?? 0,
+        counters: {
+          for (final e in (raw['counters'] as Map? ?? const {}).entries)
+            if (e.value is num) e.key.toString(): (e.value as num).toInt(),
+        },
+        unlocked: {
+          for (final e in (raw['unlocked'] as List? ?? const []))
+            e.toString(),
+        },
+        updatedAt: (raw['updated_at'] as num?)?.toInt() ?? 0,
+      );
+      if (server.updatedAt > state.updatedAt) {
+        prefs.gamificationPoints = server.points;
+        prefs.gamificationCounters = server.counters;
+        prefs.gamificationUnlocked = server.unlocked;
+        prefs.gamificationUpdatedAt = server.updatedAt;
+        state = server;
+      } else if (state.updatedAt > server.updatedAt) {
+        await pushToServer(remote: remote);
+      }
+    } catch (_) {
+      // Offline use remains authoritative locally; push retries on next change.
+    }
+  }
+
+  Future<void> pushToServer({Map<String, dynamic>? remote}) async {
+    if (_pushing) {
+      _pendingPush = true;
+      return;
+    }
+    final prefs = ref.read(appPreferencesProvider);
+    final token = await prefs.readToken();
+    if (token == null || token.isEmpty) return;
+    _pushing = true;
+    try {
+      remote ??= await ref.read(apiClientProvider).getSettings();
+      final existing = (remote['settings'] as Map?) ?? const {};
+      final settings = Map<String, dynamic>.from(existing);
+      settings['gamification'] = {
+        'points': state.points,
+        'counters': state.counters,
+        'unlocked': state.unlocked.toList(),
+        'updated_at': state.updatedAt,
+      };
+      await ref.read(apiClientProvider).putSettings(
+            remote['timezone']?.toString() ?? prefs.timezone,
+            settings,
+          );
+    } catch (_) {
+      // The next local event or pull will retry.
+    } finally {
+      _pushing = false;
+      if (_pendingPush) {
+        _pendingPush = false;
+        unawaited(pushToServer());
+      }
+    }
   }
 
   Future<AchievementDef?> record(
@@ -68,12 +151,20 @@ class GamificationNotifier extends Notifier<GamificationState> {
       }
     }
     counters['points'] = points;
+    final updatedAt = DateTime.now().millisecondsSinceEpoch;
     prefs.gamificationPoints = points;
     prefs.gamificationCounters = counters;
     prefs.gamificationUnlocked = unlocked;
-    state = GamificationState(points: points, counters: counters, unlocked: unlocked);
+    prefs.gamificationUpdatedAt = updatedAt;
+    state = GamificationState(
+      points: points,
+      counters: counters,
+      unlocked: unlocked,
+      updatedAt: updatedAt,
+    );
+    _schedulePush();
     if (newlyUnlocked != null && prefs.gamificationSoundEnabled) {
-      unawaited(_audio.play());
+      unawaited((_audio ??= AchievementAudio()).play());
     }
     return newlyUnlocked;
   }
@@ -310,6 +401,11 @@ final todayFocusSecondsProvider = StreamProvider.autoDispose((ref) {
 final weeklySummaryProvider =
     FutureProvider.autoDispose.family<WeeklySummary, String>((ref, date) {
   return ref.watch(taskRepositoryProvider).weeklySummary(date);
+});
+
+final weeklyDetailProvider =
+    FutureProvider.autoDispose.family<WeeklyDetail, String>((ref, date) {
+  return ref.watch(taskRepositoryProvider).weeklyDetail(date);
 });
 
 final todayCompletedProvider = StreamProvider.autoDispose((ref) {

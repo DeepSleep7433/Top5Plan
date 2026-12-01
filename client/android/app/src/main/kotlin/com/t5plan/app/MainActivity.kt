@@ -1,6 +1,7 @@
 package com.t5plan.app
 
 import android.content.Intent
+import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -21,6 +22,37 @@ class MainActivity : FlutterActivity() {
                 "installApk" -> installApk(call.argument<String>("path"), result)
                 else -> result.notImplemented()
             }
+        }
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "com.t5plan.app/sound"
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "playAchievement" -> playAchievement(result)
+                else -> result.notImplemented()
+            }
+        }
+    }
+
+    private var achievementPlayer: MediaPlayer? = null
+
+    private fun playAchievement(result: MethodChannel.Result) {
+        try {
+            achievementPlayer?.release()
+            val afd = assets.openFd("flutter_assets/assets/sounds/mission_complete.wav")
+            val player = MediaPlayer()
+            player.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
+            afd.close()
+            player.setOnCompletionListener {
+                it.release()
+                if (achievementPlayer === it) achievementPlayer = null
+            }
+            player.prepare()
+            player.start()
+            achievementPlayer = player
+            result.success(true)
+        } catch (e: Exception) {
+            result.error("sound_failed", e.message, null)
         }
     }
 

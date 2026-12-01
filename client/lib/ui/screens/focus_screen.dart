@@ -13,6 +13,7 @@ import '../../core/models/domain.dart';
 import '../../core/providers.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
+import '../widgets/task_editor.dart';
 import '../widgets/task_picker.dart';
 
 class FocusScreen extends ConsumerStatefulWidget {
@@ -690,19 +691,28 @@ class _FocusStatsPaneState extends ConsumerState<FocusStatsPane> {
                           builder: (context, taskSnapshot) {
                             final task = taskSnapshot.data;
                             final seconds = (r['seconds'] as num?)?.toInt() ?? 0;
-                            return Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 6),
-                              child: Row(
-                                children: [
-                                  Icon(task == null ? Icons.timer_outlined : Icons.task_alt,
-                                      size: 15, color: AppColors.muted),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                      child: Text(task?.title ?? '未关联任务',
-                                          style: const TextStyle(fontSize: 12.5))),
-                                  Text(formatDuration(seconds),
-                                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                                ],
+                            return InkWell(
+                              onTap: task == null
+                                  ? null
+                                  : () => openTaskEditor(context, ref, task: task),
+                              borderRadius: BorderRadius.circular(8),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+                                child: Row(
+                                  children: [
+                                    Icon(task == null ? Icons.timer_outlined : Icons.task_alt,
+                                        size: 15, color: AppColors.muted),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                        child: Text(task?.title ?? '未关联任务',
+                                            style: const TextStyle(fontSize: 12.5))),
+                                    if (task != null)
+                                      const Icon(Icons.chevron_right, size: 15, color: AppColors.muted),
+                                    const SizedBox(width: 4),
+                                    Text(formatDuration(seconds),
+                                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                                  ],
+                                ),
                               ),
                             );
                           },

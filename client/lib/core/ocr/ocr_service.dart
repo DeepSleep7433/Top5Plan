@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/services.dart';
+
 import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
 
@@ -68,9 +70,13 @@ class HttpOcrService implements OcrService {
   @override
   Future<OcrResult> recognizeImage(String path) async {
     if (!available) throw OcrException('OCR 接口地址未配置');
+    final uri = Uri.tryParse(endpoint);
+    if (uri == null || uri.scheme != 'https' || uri.host.isEmpty) {
+      throw OcrException('OCR 接口必须使用 HTTPS');
+    }
     final bytes = await File(path).readAsBytes();
     final response = await _client.post(
-      Uri.parse(endpoint),
+      uri,
       headers: {'Content-Type': 'application/json'},
       body: jsonEncode({
         'image_base64': base64Encode(bytes),
@@ -89,5 +95,30 @@ class HttpOcrService implements OcrService {
       sourceName: p.basename(path),
       provider: decoded['provider']?.toString(),
     );
+  }
+}
+
+
+/// Windows system OCR via the native runner MethodChannel.
+///
+/// This uses Windows.Media.Ocr and does not bundle a model or extra runtime.
+class WindowsOcrService implements OcrService {
+  static const _channel = MethodChannel('com.t5plan.app/ocr');
+
+  @override
+  bool get available => Platform.isWindows;
+
+  @override
+  String get description => 'Windows 系统 OCR';
+
+  @override
+  Future<OcrResult> recognizeImage(String path) async {
+    final result = await _channel.invokeMapMethod<String, dynamic>(
+      'recognizeImage',
+      {'path': path},
+    );
+    final text = result?['text']?.toString().trim() ?? '';
+    if (text.isEmpty) throw OcrException('Windows OCR 未识别到文字');
+    return OcrResult(text: text, sourceName: p.basename(path), provider: 'Windows.Media.Ocr');
   }
 }

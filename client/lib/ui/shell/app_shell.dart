@@ -55,6 +55,7 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
       }
       unawaited(ref.read(syncServiceProvider).syncNow(silent: true));
       unawaited(ref.read(workflowStepsProvider.notifier).pullFromServer());
+      unawaited(ref.read(gamificationProvider.notifier).pullFromServer());
       unawaited(ref.read(reminderServiceProvider).rescheduleAll().catchError((_) {}));
       unawaited(_checkForUpdates());
       _updateTimer = Timer.periodic(const Duration(hours: 6), (_) {
@@ -62,6 +63,7 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
       });
       _workflowTimer = Timer.periodic(const Duration(minutes: 5), (_) {
         unawaited(ref.read(workflowStepsProvider.notifier).pullFromServer());
+        unawaited(ref.read(gamificationProvider.notifier).pullFromServer());
       });
     });
     _connectivity = Connectivity().onConnectivityChanged.listen((results) {
@@ -84,6 +86,7 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
     if (state == AppLifecycleState.resumed) {
       unawaited(ref.read(syncServiceProvider).syncNow(silent: true));
       unawaited(ref.read(workflowStepsProvider.notifier).pullFromServer());
+      unawaited(ref.read(gamificationProvider.notifier).pullFromServer());
       unawaited(_checkForUpdates());
     }
   }

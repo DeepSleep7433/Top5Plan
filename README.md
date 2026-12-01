@@ -62,7 +62,7 @@ docker compose exec t5d /app/t5d pair
 3. 本地增删改立即落 SQLite；约 2 秒后合并推送，前台每 30 秒检查远端。
 4. 关闭 Windows 主窗口默认驻留托盘；托盘菜单可打开、快速记录、暂停同步、彻底退出。
 
-构建说明见 [docs/BUILD.md](docs/BUILD.md)。Windows 可安装 EXE：`release/1.6.0/windows/t5-setup-1.6.0-x64.exe`；Android/Windows 更新公告与下载页见 `https://t5plan.com/download/`。
+构建说明见 [docs/BUILD.md](docs/BUILD.md)。Windows 可安装 EXE：`release/1.7.0/windows/t5-setup-1.7.0-x64.exe`；Android/Windows 更新公告与下载页见 `https://t5plan.com/download/`。
 
 ## 功能范围
 
