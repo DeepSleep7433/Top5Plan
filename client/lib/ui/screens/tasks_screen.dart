@@ -285,7 +285,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
       child: Row(
         children: [
           Text('已选择 ${_selected.length} 项',
-              style: const TextStyle(fontSize: 12.5, color: AppColors.blue)),
+              style: TextStyle(fontSize: 12.5, color: AppColors.blue)),
           const Spacer(),
           TextButton(
             onPressed: () => setState(() => _selected.clear()),
@@ -675,10 +675,22 @@ class _TaskRowState extends State<_TaskRow> {
                     index: widget.dragIndex!,
                     child: MouseRegion(
                       cursor: SystemMouseCursors.grab,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 2),
+                      child: Container(
+                        width: 22,
+                        height: 30,
+                        margin: const EdgeInsets.only(right: 5),
+                        decoration: BoxDecoration(
+                          border: Border(
+                            right: BorderSide(
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .outlineVariant
+                                  .withValues(alpha: 0.9),
+                            ),
+                          ),
+                        ),
                         child: Icon(Icons.drag_indicator,
-                            size: 14, color: AppColors.muted.withValues(alpha: 0.7)),
+                            size: 15, color: AppColors.muted.withValues(alpha: 0.8)),
                       ),
                     ),
                   ),
@@ -703,7 +715,7 @@ class _TaskRowState extends State<_TaskRow> {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: 13,
+                          fontSize: 14,
                           fontWeight: FontWeight.w500,
                           decoration: done ? TextDecoration.lineThrough : null,
                           color: done ? AppColors.muted : null,
@@ -723,14 +735,14 @@ class _TaskRowState extends State<_TaskRow> {
                             ].join(' · '),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 10.5, color: AppColors.muted),
+                            style: const TextStyle(fontSize: 11.5, color: AppColors.muted),
                           ),
                         ),
                     ],
                   ),
                 ),
                 if (status == TaskStatus.doing)
-                  const StatusPill(label: '进行中', color: AppColors.blue),
+                  StatusPill(label: '进行中', color: AppColors.blue),
                 if (widget.trash)
                   TextButton(onPressed: widget.onRestore, child: const Text('恢复'))
                 else if (widget.selectionMode)

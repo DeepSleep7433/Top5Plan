@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
+import 'appearance/appearance.dart';
 import 'api/api_client.dart';
 import 'db/database.dart';
 import 'models/domain.dart';
@@ -17,6 +18,71 @@ import 'sync/sync_service.dart';
 import 'time/account_clock.dart';
 
 final appPreferencesProvider = Provider<AppPreferences>((ref) => throw UnimplementedError());
+
+class ColorPresetNotifier extends Notifier<AppColorPreset> {
+  @override
+  AppColorPreset build() =>
+      AppColorPreset.fromName(ref.read(appPreferencesProvider).colorPreset);
+
+  void setPreset(AppColorPreset preset) {
+    ref.read(appPreferencesProvider).colorPreset = preset.name;
+    state = preset;
+  }
+}
+
+final colorPresetProvider =
+    NotifierProvider<ColorPresetNotifier, AppColorPreset>(
+  ColorPresetNotifier.new,
+  name: 'colorPreset',
+);
+
+class WallpaperState {
+  const WallpaperState({this.globalPath = '', this.pagePaths = const {}});
+  final String globalPath;
+  final Map<String, String> pagePaths;
+
+  String pathFor(String page) => pagePaths[page] ?? globalPath;
+}
+
+class WallpaperNotifier extends Notifier<WallpaperState> {
+  @override
+  WallpaperState build() {
+    final prefs = ref.read(appPreferencesProvider);
+    return WallpaperState(
+      globalPath: prefs.wallpaperGlobal,
+      pagePaths: prefs.wallpaperPages,
+    );
+  }
+
+  void setGlobal(String path) {
+    final prefs = ref.read(appPreferencesProvider);
+    prefs.wallpaperGlobal = path;
+    state = WallpaperState(
+      globalPath: prefs.wallpaperGlobal,
+      pagePaths: prefs.wallpaperPages,
+    );
+  }
+
+  void setPage(String page, String path) {
+    ref.read(appPreferencesProvider).setWallpaperForPage(page, path);
+    final prefs = ref.read(appPreferencesProvider);
+    state = WallpaperState(
+      globalPath: prefs.wallpaperGlobal,
+      pagePaths: prefs.wallpaperPages,
+    );
+  }
+
+  void clearAll() {
+    ref.read(appPreferencesProvider).clearWallpaper();
+    state = const WallpaperState();
+  }
+}
+
+final wallpaperProvider =
+    NotifierProvider<WallpaperNotifier, WallpaperState>(
+  WallpaperNotifier.new,
+  name: 'wallpaper',
+);
 final databaseProvider = Provider<AppDatabase>((ref) => throw UnimplementedError());
 final apiClientProvider = Provider<ApiClient>((ref) => throw UnimplementedError());
 final taskRepositoryProvider = Provider<TaskRepository>((ref) => throw UnimplementedError());
@@ -536,6 +602,11 @@ final weeklySummaryProvider =
 final weeklyDetailProvider =
     FutureProvider.autoDispose.family<WeeklyDetail, String>((ref, date) {
   return ref.watch(taskRepositoryProvider).weeklyDetail(date);
+});
+
+final rangeDetailProvider = FutureProvider.autoDispose
+    .family<WeeklyDetail, ({String startDate, int days})>((ref, range) {
+  return ref.watch(taskRepositoryProvider).rangeDetail(range.startDate, range.days);
 });
 
 final todayCompletedProvider = StreamProvider.autoDispose((ref) {

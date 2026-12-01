@@ -5,12 +5,15 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' hide appBuildNumber;
 import 'package:file_picker/file_picker.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/api/api_client.dart';
 import '../../core/db/database.dart';
 import '../../core/app_info.dart';
+import '../../core/appearance/appearance.dart';
 import '../../core/gamification/gamification.dart';
 import '../../core/ocr/ocr_service.dart';
 import '../../core/providers.dart';
@@ -62,6 +65,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   double _apkProgress = 0;
   bool _achievementSound = true;
   bool _taskOrderSync = true;
+  bool _encouragementEnabled = true;
+  String _wallpaperTarget = 'all';
 
   @override
   void initState() {
@@ -81,6 +86,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     _autoUpdateCheck = prefs.autoUpdateCheck;
     _achievementSound = prefs.gamificationSoundEnabled;
     _taskOrderSync = prefs.taskManualOrderSync;
+    _encouragementEnabled = prefs.encouragementEnabled;
     Future.microtask(_init);
   }
 
@@ -511,6 +517,62 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ),
         const SizedBox(height: 10),
         _Section(
+          title: '外观与壁纸',
+          icon: Icons.palette_outlined,
+          children: [
+            const Text('颜色方案', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              children: [
+                for (final preset in AppColorPreset.values)
+                  ChoiceChip(
+                    label: Text(preset.label),
+                    selected: ref.watch(colorPresetProvider) == preset,
+                    onSelected: (_) =>
+                        ref.read(colorPresetProvider.notifier).setPreset(preset),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            DropdownButtonFormField<String>(
+              initialValue: _wallpaperTarget,
+              decoration: const InputDecoration(labelText: '壁纸应用范围'),
+              items: const [
+                DropdownMenuItem(value: 'all', child: Text('全部页面')),
+                DropdownMenuItem(value: 'today', child: Text('今日')),
+                DropdownMenuItem(value: 'tasks', child: Text('待办')),
+                DropdownMenuItem(value: 'issues', child: Text('问题箱')),
+                DropdownMenuItem(value: 'review', child: Text('复盘')),
+                DropdownMenuItem(value: 'focus', child: Text('专注')),
+                DropdownMenuItem(value: 'settings', child: Text('设置')),
+              ],
+              onChanged: (v) => setState(() => _wallpaperTarget = v ?? 'all'),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: _pickWallpaper,
+                  icon: const Icon(Icons.wallpaper_outlined, size: 16),
+                  label: const Text('选择壁纸'),
+                ),
+                TextButton(
+                  onPressed: () {
+                    ref.read(wallpaperProvider.notifier).clearAll();
+                    setState(() {});
+                  },
+                  child: const Text('清除全部壁纸'),
+                ),
+              ],
+            ),
+            const Text('壁纸会复制到应用数据目录；页面内容会加半透明遮罩保证可读性。',
+                style: TextStyle(fontSize: 10.5, color: AppColors.muted)),
+          ],
+        ),
+        const SizedBox(height: 10),
+        _Section(
           title: '个性化',
           icon: Icons.tune,
           children: [
@@ -526,6 +588,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
             const Text('手动排序写入账号设置 personalization.task_order，采用 last-write-wins。',
                 style: TextStyle(fontSize: 10.5, color: AppColors.muted)),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('每周激励提醒'),
+              subtitle: const Text('根据最近一周完成和专注情况，每周最多提示一次'),
+              value: _encouragementEnabled,
+              onChanged: (v) {
+                setState(() => _encouragementEnabled = v);
+                ref.read(appPreferencesProvider).encouragementEnabled = v;
+              },
+            ),
           ],
         ),
         const SizedBox(height: 10),
@@ -536,7 +608,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             Row(
               children: [
                 Text('${gamification.points}',
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontSize: 26, fontWeight: FontWeight.w800, color: AppColors.blue)),
                 const SizedBox(width: 7),
                 const Text('积分', style: TextStyle(fontSize: 12, color: AppColors.muted)),
@@ -548,7 +620,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text('Lv.${gamification.level}',
-                      style: const TextStyle(
+                      style: TextStyle(
                           fontSize: 11.5, fontWeight: FontWeight.w700, color: AppColors.blue)),
                 ),
               ],
@@ -989,6 +1061,32 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
   }
 
+  Future<void> _pickWallpaper() async {
+    final picked = await FilePicker.platform.pickFiles(type: FileType.image);
+    final source = picked?.files.single.path;
+    if (source == null || !mounted) return;
+    try {
+      final support = await getApplicationSupportDirectory();
+      final dir = Directory(p.join(support.path, 'wallpapers'));
+      await dir.create(recursive: true);
+      final ext = p.extension(source).isEmpty ? '.png' : p.extension(source);
+      final target = p.join(
+        dir.path,
+        'wallpaper-${DateTime.now().millisecondsSinceEpoch}$ext',
+      );
+      await File(source).copy(target);
+      final notifier = ref.read(wallpaperProvider.notifier);
+      if (_wallpaperTarget == 'all') {
+        notifier.setGlobal(target);
+      } else {
+        notifier.setPage(_wallpaperTarget, target);
+      }
+      if (mounted) await showNotice(context, '壁纸已应用');
+    } catch (e) {
+      if (mounted) await showError(context, e);
+    }
+  }
+
   Future<void> _runOcr() async {
     ref.read(appPreferencesProvider).ocrEndpoint = _ocrEndpoint.text.trim();
     await pickAndRecognize(context, ref);
@@ -1260,7 +1358,7 @@ class _UpdateResult extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Icon(Icons.new_releases_outlined, size: 17, color: AppColors.blue),
+              Icon(Icons.new_releases_outlined, size: 17, color: AppColors.blue),
               const SizedBox(width: 6),
               Expanded(
                 child: Text('新版本 v${release.version}${release.mandatory ? ' · 重要更新' : ''}',

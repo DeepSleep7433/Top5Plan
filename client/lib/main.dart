@@ -124,11 +124,12 @@ class T5App extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final mode = ref.watch(themeModeProvider);
+    final preset = ref.watch(colorPresetProvider);
     return MaterialApp(
       title: 'T5 决策与待办',
       debugShowCheckedModeBanner: false,
-      theme: buildAppTheme(Brightness.light),
-      darkTheme: buildAppTheme(Brightness.dark),
+      theme: buildAppTheme(Brightness.light, preset: preset),
+      darkTheme: buildAppTheme(Brightness.dark, preset: preset),
       themeMode: mode,
       locale: const Locale('zh', 'CN'),
       supportedLocales: const [Locale('zh', 'CN'), Locale('en', 'US')],

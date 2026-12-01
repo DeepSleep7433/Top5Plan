@@ -28,7 +28,7 @@ class OcrUploadBox extends StatelessWidget {
       ),
       child: Column(
         children: [
-          const Icon(Icons.cloud_upload_outlined, size: 28, color: AppColors.blue),
+          Icon(Icons.cloud_upload_outlined, size: 28, color: AppColors.blue),
           const SizedBox(height: 6),
           const Text('拖入图片到 T5 窗口',
               style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),

@@ -40,6 +40,7 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
   Timer? _workflowTimer;
   String? _lastPromptedUpdate;
   bool _dragOver = false;
+  static const _pageKeys = ['today', 'tasks', 'issues', 'review', 'focus', 'settings'];
 
   static const _desktopItems = [
     (Icons.today_outlined, Icons.today, '今日'),
@@ -64,6 +65,7 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
       unawaited(ref.read(taskOrderProvider.notifier).pullFromServer());
       unawaited(ref.read(reminderServiceProvider).rescheduleAll().catchError((_) {}));
       unawaited(_checkForUpdates());
+      unawaited(_maybeEncourage());
       _updateTimer = Timer.periodic(const Duration(hours: 6), (_) {
         unawaited(_checkForUpdates());
       });
@@ -111,21 +113,27 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
     final wide = MediaQuery.sizeOf(context).width >= 860;
     if (!wide) return _withShortcuts(context, _wrapDrop(context, _mobile(context)));
     return _withShortcuts(context, _wrapDrop(context, Scaffold(
-      body: Row(
+      backgroundColor: Colors.transparent,
+      body: Stack(
         children: [
-          _DesktopSidebar(
-            index: _index,
-            items: _desktopItems,
-            onSelect: _select,
-          ),
-          const VerticalDivider(width: 1),
-          Expanded(
-            child: IndexedStack(
-              index: _index,
-              children: [
-                for (var i = 0; i < _pageCache.length; i++) _pageAt(i),
-              ],
-            ),
+          Positioned.fill(child: _wallpaper(_pageKeys[_index])),
+          Row(
+            children: [
+              _DesktopSidebar(
+                index: _index,
+                items: _desktopItems,
+                onSelect: _select,
+              ),
+              const VerticalDivider(width: 1),
+              Expanded(
+                child: IndexedStack(
+                  index: _index,
+                  children: [
+                    for (var i = 0; i < _pageCache.length; i++) _pageAt(i),
+                  ],
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -133,6 +141,21 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
         pageLabel: _desktopItems[_index].$3,
       ),
     )));
+  }
+
+  Widget _wallpaper(String pageKey) {
+    final state = ref.watch(wallpaperProvider);
+    final path = state.pathFor(pageKey);
+    if (path.isEmpty || !File(path).existsSync()) return const SizedBox.shrink();
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Image.file(File(path), fit: BoxFit.cover),
+        ColoredBox(
+          color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.46),
+        ),
+      ],
+    );
   }
 
   Widget _withShortcuts(BuildContext context, Widget child) {
@@ -186,7 +209,7 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
                         ),
                       ],
                     ),
-                    child: const Column(
+                    child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(Icons.document_scanner_outlined,
@@ -229,6 +252,27 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
     return const SizedBox.shrink();
   }
 
+  Future<void> _maybeEncourage() async {
+    final prefs = ref.read(appPreferencesProvider);
+    if (!prefs.encouragementEnabled) return;
+    final today = ref.read(clockProvider).today();
+    final last = prefs.lastEncouragementDate;
+    if (last.isNotEmpty) {
+      final days = DateTime.parse(today).difference(DateTime.parse(last)).inDays;
+      if (days < 7) return;
+    }
+    final summary = await ref.read(taskRepositoryProvider).weeklySummary(today);
+    if (summary.completedTasks == 0 && summary.focusSeconds == 0) return;
+    prefs.lastEncouragementDate = today;
+    if (!mounted) return;
+    showTopNotice(
+      context,
+      '近一周完成 ${summary.completedTasks} 项，专注 ${formatDuration(summary.focusSeconds)}。'
+      '${summary.reviewDays == 0 ? '今天花 3 分钟做一次复盘，会更容易保持节奏。' : '保持现在的节奏，稳定比冲刺更重要。'}',
+      duration: const Duration(seconds: 7),
+    );
+  }
+
   Future<void> _checkForUpdates() async {
     if (!ref.read(appPreferencesProvider).autoUpdateCheck) return;
     final update = await ref.read(updateProvider.notifier).check();
@@ -263,13 +307,19 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
           ),
         ],
       ),
-      body: SafeArea(
-        child: IndexedStack(
-          index: _index.clamp(0, 3),
-          children: [
-            for (var i = 0; i <= 3; i++) _pageAt(i),
-          ],
-        ),
+      backgroundColor: Colors.transparent,
+      body: Stack(
+        children: [
+          Positioned.fill(child: _wallpaper(_pageKeys[_index.clamp(0, 3)])),
+          SafeArea(
+            child: IndexedStack(
+              index: _index.clamp(0, 3),
+              children: [
+                for (var i = 0; i <= 3; i++) _pageAt(i),
+              ],
+            ),
+          ),
+        ],
       ),
       bottomNavigationBar: Column(
         mainAxisSize: MainAxisSize.min,
@@ -310,7 +360,15 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
             title: Text(index == 4 ? '专注与统计' : '设置'),
             leading: const BackButton(),
           ),
-          body: index == 4 ? const FocusScreen() : const SettingsScreen(),
+          backgroundColor: Colors.transparent,
+          body: Stack(
+            children: [
+              Positioned.fill(
+                child: _wallpaper(index == 4 ? 'focus' : 'settings'),
+              ),
+              index == 4 ? const FocusScreen() : const SettingsScreen(),
+            ],
+          ),
           bottomNavigationBar: AppStatusBar(
             pageLabel: index == 4 ? '专注' : '设置',
             compact: true,

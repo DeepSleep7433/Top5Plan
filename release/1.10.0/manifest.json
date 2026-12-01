@@ -1,0 +1,60 @@
+{
+  "product": "T5 决策与待办",
+  "version": "1.10.0",
+  "build_number": 12,
+  "release_date": "2026-12-01",
+  "status": "engineering-delivery-with-documented-blockers",
+  "production": {
+    "client_base_url": "https://hmsmiyu.com/t5",
+    "healthcheck": "https://hmsmiyu.com/t5/readyz",
+    "download_page": "https://t5plan.com/download/",
+    "server_version": "1.10.0",
+    "auto_deploy": "Gitea main -> HK t5-autodeploy.timer every 2 minutes"
+  },
+  "artifacts": {
+    "windows_exe_installer": "windows/t5-setup-1.10.0-x64.exe",
+    "windows_portable": "windows/t5-windows-release-portable.zip",
+    "android_apk": "android/t5-plan-android-release-test.apk"
+  },
+  "checksums": "SHA256SUMS.txt",
+  "signing": {
+    "windows_exe_installer": "self-signed code signing certificate, CN=T5Plan Development (untrusted CA)",
+    "android_apk": "self-signed release keystore, CN=T5Plan Release, v2 verified",
+    "android_cert_sha256": "44837f792ab7f7ce3d48cfd394d596a9599fa55fd19eef09652547feada11118",
+    "windows_cert_thumbprint": "D5F87BDB8BEC9BC04370DB0B363B2F1CA42C0FFD"
+  },
+  "update_announcement": {
+    "client_endpoint": "/t5/api/v1/app-updates/latest",
+    "windows_download": "https://hmsmiyu.com/t5/dl/1.10.0/t5-setup-1.10.0-x64.exe",
+    "android_download": "https://hmsmiyu.com/t5/dl/1.10.0/t5-plan-android-release-test.apk",
+    "windows_sha256": "cfec68e85c7b957354fb894f02c0d2f1e137565955e33f31c5711fb71b88cb83",
+    "android_sha256": "ea3022ec9dc7929d47863d8327b0b1723e2750a8ea497f90cf3d5d10a8b3f1c5",
+    "client_check": "manual + startup/resume + every 6 hours",
+    "auto_install": false,
+    "android_install": "HTTPS download -> SHA-256 verification -> FileProvider -> system installer"
+  },
+  "features": [
+    "vertical drag handle divider and larger card typography",
+    "3 basic color presets: mist, sakura, amber",
+    "per-page custom wallpaper with global fallback",
+    "review page renamed and range-based 7/30 day detail",
+    "bar tooltip with completion and focus metrics",
+    "user profile summary and weekly encouragement",
+    "weekly encouragement setting"
+  ],
+  "verified": [
+    "flutter test --no-pub: 40 tests passed",
+    "go test ./... and go vet ./... passed",
+    "Windows 1.10.0+12 covered install and launch",
+    "Windows capture/crop smoke passed",
+    "Windows OCR smoke passed",
+    "Android APK v2 signature and versionCode 12"
+  ],
+  "known_blockers": [
+    "some legacy hardcoded colors are still being unified",
+    "custom wallpaper is local-only and not synced",
+    "profile summary is rule-based, not model-generated",
+    "Android real-device ML Kit and in-app update not tested",
+    "free trusted Windows code signing certificate unavailable"
+  ]
+}

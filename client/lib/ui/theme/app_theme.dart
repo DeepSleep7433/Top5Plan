@@ -1,21 +1,37 @@
 import 'package:flutter/material.dart';
 
+import '../../core/appearance/appearance.dart';
+
 class AppColors {
-  static const blue = Color(0xFF0A84FF);
-  static const blueSoft = Color(0xFFEAF4FF);
-  static const bg = Color(0xFFF3F4F6);
-  static const surface = Color(0xFFFFFFFF);
+  static Color blue = const Color(0xFF0A84FF);
+  static Color blueSoft = const Color(0xFFEAF4FF);
+  static Color bg = const Color(0xFFF3F4F6);
+  static Color surface = const Color(0xFFFFFFFF);
   static const muted = Color(0xFF6B7280);
   static const line = Color(0xFFE5E7EB);
   static const success = Color(0xFF2F9E67);
   static const warning = Color(0xFFD98B2B);
   static const danger = Color(0xFFD14B4B);
-  static const darkBg = Color(0xFF15171B);
-  static const darkSurface = Color(0xFF1E2127);
+  static Color darkBg = const Color(0xFF15171B);
+  static Color darkSurface = const Color(0xFF1E2127);
   static const darkLine = Color(0xFF2C313A);
+
+  static void applyPreset(AppColorPreset preset) {
+    blue = preset.accent;
+    blueSoft = preset.soft;
+    bg = preset.lightBg;
+    surface = preset.lightSurface;
+    darkBg = preset.darkBg;
+    darkSurface = preset.darkSurface;
+  }
 }
 
-ThemeData buildAppTheme(Brightness brightness, {bool reduceMotion = false}) {
+ThemeData buildAppTheme(
+  Brightness brightness, {
+  bool reduceMotion = false,
+  AppColorPreset preset = AppColorPreset.mist,
+}) {
+  AppColors.applyPreset(preset);
   final dark = brightness == Brightness.dark;
   final scheme = ColorScheme.fromSeed(
     seedColor: AppColors.blue,

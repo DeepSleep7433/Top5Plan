@@ -19,8 +19,8 @@
 | --- | --- | --- |
 | Windows 安装目录 | 约 47 MiB | 不超过 60 MiB |
 | Windows Release 目录 | 约 37 MiB | 不超过 50 MiB |
-| Windows 常态 Private Bytes | 约 155 MiB（1.9.0） | 不超过 200 MiB |
-| Android APK | 约 74.2 MiB（1.9.0） | 不超过 80 MiB |
+| Windows 常态 Private Bytes | 约 155–215 MiB（1.10.0，受启动环境影响） | 不超过 200 MiB |
+| Android APK | 约 74.3 MiB（1.10.0） | 不超过 80 MiB |
 | 有 10k 任务的启动代理 | 历史 P95 356ms | 不超过 500ms |
 | 启动/恢复/6 小时更新检查 | 已有 | 不增加高频轮询 |
 

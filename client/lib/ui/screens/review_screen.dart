@@ -21,13 +21,18 @@ class ReviewScreen extends ConsumerStatefulWidget {
 
 class _ReviewScreenState extends ConsumerState<ReviewScreen> {
   late String _date = ref.read(todayProvider);
+  int _rangeDays = 7;
+  late String _rangeStart =
+      businessDateOf(DateTime.now().subtract(const Duration(days: 6)));
 
   @override
   Widget build(BuildContext context) {
     final clock = ref.watch(clockProvider);
     final decisions = ref.watch(decisionsProvider(_date)).value ?? [];
     final review = ref.watch(dailyReviewProvider(_date)).value;
-    final weekly = ref.watch(weeklySummaryProvider(_date));
+    final rangeDetail = ref.watch(
+      rangeDetailProvider((startDate: _rangeStart, days: _rangeDays)),
+    );
     final filled = decisions.where((d) => d.decisionText.trim().isNotEmpty).length;
     return CustomScrollView(
       slivers: [
@@ -43,7 +48,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('每日复盘', style: Theme.of(context).textTheme.headlineMedium),
+                          Text('复盘', style: Theme.of(context).textTheme.headlineMedium),
                           const SizedBox(height: 3),
                           Text('用约 5 分钟记录关键判断，不追求凑满',
                               style: Theme.of(context)
@@ -56,17 +61,17 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
                     IconButton(
                       onPressed: () => _changeDate(-1),
                       icon: const Icon(Icons.chevron_left),
-                      tooltip: '前一天',
+                      tooltip: '选择前一天',
                     ),
                     TextButton.icon(
                       onPressed: _pickDate,
                       icon: const Icon(Icons.event_outlined, size: 17),
-                      label: Text('${_date.substring(5, 7)} 月 ${_date.substring(8, 10)} 日 · ${clock.weekday(_date)}'),
+                      label: Text('每日 · ${_date.substring(5, 7)} 月 ${_date.substring(8, 10)} 日'),
                     ),
                     IconButton(
                       onPressed: _date == clock.today() ? null : () => _changeDate(1),
                       icon: const Icon(Icons.chevron_right),
-                      tooltip: '后一天',
+                      tooltip: '选择后一天',
                     ),
                     if (_date != clock.today())
                       TextButton(
@@ -78,9 +83,20 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
                 const SizedBox(height: 10),
                 _ReviewSummary(filled: filled, review: review),
                 const SizedBox(height: 10),
-                _WeeklySummaryCard(summary: weekly.value, loading: weekly.isLoading),
+                _TrendCard(summary: rangeDetail.value?.summary, loading: rangeDetail.isLoading),
                 const SizedBox(height: 10),
-                _WeeklyDetailCard(date: _date),
+                _RangeDetailCard(
+                  detail: rangeDetail,
+                  startDate: _rangeStart,
+                  days: _rangeDays,
+                  onDaysChanged: (days) => setState(() {
+                    _rangeDays = days;
+                    _rangeStart = businessDateOf(
+                      DateTime.now().subtract(Duration(days: days - 1)),
+                    );
+                  }),
+                  onPickStart: _pickRangeStart,
+                ),
                 const SizedBox(height: 12),
               ],
             ),
@@ -123,6 +139,19 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
 
   Future<void> _changeDate(int days) async {
     setState(() => _date = businessDateOf(DateTime.parse(_date).add(Duration(days: days))));
+  }
+
+  Future<void> _pickRangeStart() async {
+    final d = await showDatePicker(
+      context: context,
+      initialDate: DateTime.parse(_rangeStart),
+      firstDate: DateTime(2000),
+      lastDate: DateTime(2100),
+      helpText: '选择趋势起始日期',
+    );
+    if (d != null && mounted) {
+      setState(() => _rangeStart = businessDateOf(d));
+    }
   }
 
   Future<void> _pickDate() async {
@@ -227,7 +256,7 @@ class _TomorrowCandidatesCard extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 13, 16, 13),
       child: Row(
         children: [
-          const Icon(Icons.wb_twilight_outlined, size: 20, color: AppColors.blue),
+          Icon(Icons.wb_twilight_outlined, size: 20, color: AppColors.blue),
           const SizedBox(width: 10),
           const Expanded(
             child: Column(
@@ -264,7 +293,7 @@ class _ReviewSummary extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       child: Row(
         children: [
-          const Icon(Icons.lightbulb_outline, size: 20, color: AppColors.blue),
+          Icon(Icons.lightbulb_outline, size: 20, color: AppColors.blue),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
@@ -280,8 +309,8 @@ class _ReviewSummary extends StatelessWidget {
   }
 }
 
-class _WeeklySummaryCard extends StatelessWidget {
-  const _WeeklySummaryCard({required this.summary, required this.loading});
+class _TrendCard extends StatelessWidget {
+  const _TrendCard({required this.summary, required this.loading});
   final WeeklySummary? summary;
   final bool loading;
 
@@ -293,7 +322,7 @@ class _WeeklySummaryCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const SectionTitle('本周趋势', subtitle: '只统计已经同步到本机/服务器的记录'),
+          const SectionTitle('趋势', subtitle: '统计当前选择范围内的记录'),
           const SizedBox(height: 10),
           if (loading && s == null)
             const LinearProgressIndicator(minHeight: 3)
@@ -336,71 +365,128 @@ class _WeekMetric extends StatelessWidget {
   }
 }
 
-class _WeeklyDetailCard extends ConsumerWidget {
-  const _WeeklyDetailCard({required this.date});
-  final String date;
+class _RangeDetailCard extends ConsumerWidget {
+  const _RangeDetailCard({
+    required this.detail,
+    required this.startDate,
+    required this.days,
+    required this.onDaysChanged,
+    required this.onPickStart,
+  });
+
+  final AsyncValue<WeeklyDetail> detail;
+  final String startDate;
+  final int days;
+  final ValueChanged<int> onDaysChanged;
+  final VoidCallback onPickStart;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final detail = ref.watch(weeklyDetailProvider(date));
     return SectionCard(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
       child: detail.when(
         loading: () => const LinearProgressIndicator(minHeight: 3),
-        error: (e, _) => Text('本周详情加载失败：$e',
+        error: (e, _) => Text('详情加载失败：$e',
             style: const TextStyle(fontSize: 11, color: AppColors.danger)),
         data: (data) {
           final maxFocus = data.days.fold<int>(
             1,
             (m, d) => math.max(m, d.focusSeconds),
           );
+          final focusDays = data.days.where((d) => d.focusSeconds > 0).length;
+          final reviewDays = data.days.where((d) => d.reviewed).length;
+          final profile = _profileText(data, days, focusDays, reviewDays);
+          final encouragement = _encouragement(days, focusDays, reviewDays);
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const SectionTitle('本周详情', subtitle: '每日节奏、专注任务与未解决议程'),
+              SectionTitle(
+                '详情',
+                subtitle: '每日节奏、专注任务与未解决议程',
+                trailing: Wrap(
+                  spacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    SegmentedButton<int>(
+                      segments: const [
+                        ButtonSegment(value: 7, label: Text('近7天')),
+                        ButtonSegment(value: 30, label: Text('近30天')),
+                      ],
+                      selected: {days},
+                      showSelectedIcon: false,
+                      onSelectionChanged: (v) => onDaysChanged(v.first),
+                    ),
+                    IconButton(
+                      onPressed: onPickStart,
+                      icon: const Icon(Icons.event_outlined, size: 18),
+                      tooltip: '选择起始日期',
+                    ),
+                    Text(startDate.substring(5),
+                        style: const TextStyle(fontSize: 10.5, color: AppColors.muted)),
+                  ],
+                ),
+              ),
               const SizedBox(height: 10),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  for (final d in data.days)
+                  for (var index = 0; index < data.days.length; index++)
                     Expanded(
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 3),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.end,
-                          children: [
-                            Text(
-                              '${(d.focusSeconds / 60).round()}m',
-                              style: const TextStyle(fontSize: 9, color: AppColors.muted),
-                            ),
-                            const SizedBox(height: 3),
-                            Container(
-                              height: 8 + 28 * (d.focusSeconds / maxFocus),
-                              decoration: BoxDecoration(
-                                color: d.reviewed ? AppColors.success : AppColors.blue,
-                                borderRadius: BorderRadius.circular(4),
+                        padding: EdgeInsets.symmetric(horizontal: days > 7 ? 1 : 3),
+                        child: Tooltip(
+                          message: '${data.days[index].date}\n'
+                              '完成 ${data.days[index].completedTasks} 项\n'
+                              '专注 ${formatDuration(data.days[index].focusSeconds)}',
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            children: [
+                              Container(
+                                height: 8 + 28 * (data.days[index].focusSeconds / maxFocus),
+                                decoration: BoxDecoration(
+                                  color: data.days[index].reviewed
+                                      ? AppColors.success
+                                      : AppColors.blue,
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
                               ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              d.date.substring(5),
-                              style: const TextStyle(fontSize: 9, color: AppColors.muted),
-                            ),
-                            Text(
-                              '${d.completedTasks} 完成',
-                              style: const TextStyle(fontSize: 8.5, color: AppColors.muted),
-                            ),
-                          ],
+                              const SizedBox(height: 4),
+                              Text(
+                                days <= 7 || index % 5 == 0 || index == data.days.length - 1
+                                    ? data.days[index].date.substring(5)
+                                    : '',
+                                style: const TextStyle(fontSize: 8.5, color: AppColors.muted),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
                 ],
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: AppColors.blueSoft.withValues(alpha: 0.35),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(profile,
+                        style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
+                    const SizedBox(height: 3),
+                    Text(encouragement,
+                        style: const TextStyle(fontSize: 10.5, color: AppColors.muted)),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 10),
               const Text('专注最多的任务', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
               const SizedBox(height: 6),
               if (data.focusTasks.isEmpty)
-                const Text('本周还没有专注记录', style: TextStyle(fontSize: 11, color: AppColors.muted))
+                const Text('这个范围还没有专注记录', style: TextStyle(fontSize: 11, color: AppColors.muted))
               else
                 for (final f in data.focusTasks)
                   Padding(
@@ -463,12 +549,42 @@ class _WeeklyDetailCard extends ConsumerWidget {
     );
   }
 
+  static String _profileText(
+    WeeklyDetail data,
+    int days,
+    int focusDays,
+    int reviewDays,
+  ) {
+    final type = focusDays >= days * 0.6
+        ? '稳定推进型'
+        : data.summary.completedTasks > 0
+            ? '阶段冲刺型'
+            : '恢复整理型';
+    return '近$days天画像：$type · $focusDays 天有专注 · $reviewDays 天完成复盘 · '
+        '完成 ${data.summary.completedTasks} 项 · 专注 ${formatDuration(data.summary.focusSeconds)}';
+  }
+
+  static String _encouragement(int days, int focusDays, int reviewDays) {
+    if (reviewDays == 0) {
+      return '今天花 3 分钟写一句复盘，给这一段时间一个清晰的收尾。';
+    }
+    if (focusDays >= days * 0.6) {
+      return '你的专注节奏很稳定，继续保持；稳定比一次冲刺更重要。';
+    }
+    if (focusDays == 0) {
+      return '不需要一次做很多，先完成一个最小动作，节奏会慢慢回来。';
+    }
+    return '已经有一些推进了。下一步只选一件最重要的事，做完再扩展。';
+  }
+
   Future<void> _carry(BuildContext context, WidgetRef ref) async {
-    final count = await ref.read(taskRepositoryProvider).carryOverOpenIssuesToDate(date);
-    ref.invalidate(weeklyDetailProvider(date));
+    final today = businessDateOf(DateTime.now());
+    final count = await ref.read(taskRepositoryProvider).carryOverOpenIssuesToDate(today);
+    ref.invalidate(rangeDetailProvider((startDate: startDate, days: days)));
     ref.invalidate(issuesProvider);
     if (context.mounted) {
-      showTopNotice(context, count == 0 ? '今日决策槽已满，未承接新问题' : '已承接 $count 个未解决问题到今日决策');
+      showTopNotice(context,
+          count == 0 ? '今日决策槽已满，未承接新问题' : '已承接 $count 个未解决问题到今日决策');
     }
   }
 }

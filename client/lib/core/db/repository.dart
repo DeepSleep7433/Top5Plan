@@ -929,10 +929,12 @@ class TaskRepository {
     final startDate = businessDateOf(
       day.subtract(Duration(days: day.weekday - 1)),
     );
-    final endDate = businessDateOf(
-      day.add(Duration(days: 8 - day.weekday)),
-    );
+    return rangeSummary(startDate, 7);
+  }
+
+  Future<WeeklySummary> rangeSummary(String startDate, int days) async {
     final start = DateTime.parse('${startDate}T00:00:00Z');
+    final endDate = businessDateOf(DateTime.parse(startDate).add(Duration(days: days)));
     final end = DateTime.parse('${endDate}T00:00:00Z');
     final completed = await (db.selectOnly(db.tasks)
           ..addColumns([db.tasks.id.count()])
@@ -968,17 +970,12 @@ class TaskRepository {
     );
   }
 
-  Future<WeeklyDetail> weeklyDetail(String date) async {
-    final day = DateTime.parse(date);
-    final startDate = businessDateOf(
-      day.subtract(Duration(days: day.weekday - 1)),
-    );
-    final endDate = businessDateOf(
-      day.add(Duration(days: 8 - day.weekday)),
-    );
+  Future<WeeklyDetail> rangeDetail(String startDate, int days) async {
+    if (days <= 0) throw ArgumentError.value(days, 'days');
     final start = DateTime.parse('${startDate}T00:00:00Z');
+    final endDate = businessDateOf(DateTime.parse(startDate).add(Duration(days: days)));
     final end = DateTime.parse('${endDate}T00:00:00Z');
-    final summary = await weeklySummary(date);
+    final summary = await rangeSummary(startDate, days);
 
     final focusRows = await db.customSelect(
       "SELECT date(started_at,'unixepoch','localtime') AS day, "
@@ -1009,12 +1006,10 @@ class TaskRepository {
         row.data['day']?.toString() ?? '': (row.data['count'] as num?)?.toInt() ?? 0,
     };
     final reviewedDays = reviewRows.map((e) => e.businessDate).toSet();
-    final days = <WeeklyDayMetric>[];
-    for (var i = 0; i < 7; i++) {
-      final d = startDate.isEmpty
-          ? ''
-          : businessDateOf(DateTime.parse(startDate).add(Duration(days: i)));
-      days.add(WeeklyDayMetric(
+    final daysOut = <WeeklyDayMetric>[];
+    for (var i = 0; i < days; i++) {
+      final d = businessDateOf(DateTime.parse(startDate).add(Duration(days: i)));
+      daysOut.add(WeeklyDayMetric(
         date: d,
         completedTasks: completedByDayMap[d] ?? 0,
         focusSeconds: focusByDayMap[d] ?? 0,
@@ -1053,10 +1048,18 @@ class TaskRepository {
         .get();
     return WeeklyDetail(
       summary: summary,
-      days: days,
+      days: daysOut,
       focusTasks: focusTasks,
       openIssues: openIssues,
     );
+  }
+
+  Future<WeeklyDetail> weeklyDetail(String date) async {
+    final day = DateTime.parse(date);
+    final startDate = businessDateOf(
+      day.subtract(Duration(days: day.weekday - 1)),
+    );
+    return rangeDetail(startDate, 7);
   }
 
   /// Carry unresolved issues into today's decision slots. Existing slots are

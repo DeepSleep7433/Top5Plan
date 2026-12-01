@@ -82,7 +82,7 @@ class _IssuesScreenState extends ConsumerState<IssuesScreen> {
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.help_outline, size: 19, color: AppColors.blue),
+                    Icon(Icons.help_outline, size: 19, color: AppColors.blue),
                     const SizedBox(width: 8),
                     Expanded(
                       child: TextField(
@@ -157,7 +157,7 @@ class _IssuesScreenState extends ConsumerState<IssuesScreen> {
                   child: Row(
                     children: [
                       Text('已选 ${_selected.length} 个问题',
-                          style: const TextStyle(color: AppColors.blue, fontSize: 12.5)),
+                          style: TextStyle(color: AppColors.blue, fontSize: 12.5)),
                       const Spacer(),
                       TextButton.icon(
                         onPressed: _selected.isEmpty ? null : _openAssist,
@@ -558,7 +558,7 @@ class _AIAssistDialogState extends ConsumerState<AIAssistDialog> {
               padding: const EdgeInsets.fromLTRB(20, 16, 12, 10),
               child: Row(
                 children: [
-                  const Icon(Icons.auto_awesome, size: 20, color: AppColors.blue),
+                  Icon(Icons.auto_awesome, size: 20, color: AppColors.blue),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Column(

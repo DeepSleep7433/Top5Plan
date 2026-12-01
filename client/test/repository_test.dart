@@ -93,6 +93,14 @@ void main() {
     expect(decisions.any((d) => d.linkedIssueId == issue.id), isTrue);
   });
 
+  test('range detail supports a custom 30 day window', () async {
+    final end = DateTime.now();
+    final start = businessDateOf(end.subtract(const Duration(days: 29)));
+    final detail = await repo.rangeDetail(start, 30);
+    expect(detail.days, hasLength(30));
+    expect(detail.days.last.date, businessDateOf(end));
+  });
+
   test('overlapping focus records keep full duration but de-duplicate effective time', () async {
     final start = DateTime.utc(2026, 11, 16, 2, 0);
     final first = await repo.addFocusRecord(

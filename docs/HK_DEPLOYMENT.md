@@ -185,7 +185,7 @@ Windows 只打开外部下载地址，不静默安装。
 ```bash
 curl -fsS 'https://hmsmiyu.com/t5/api/v1/app-updates/latest?platform=android&current_version=1.0.0'
 curl -fsS 'https://hmsmiyu.com/t5/api/v1/app-updates/latest?platform=windows&current_version=1.0.0'
-curl -fsS https://hmsmiyu.com/t5/dl/1.9.0/SHA256SUMS.txt
+curl -fsS https://hmsmiyu.com/t5/dl/1.10.0/SHA256SUMS.txt
 ```
 
 ## 6. 配对与设备
@@ -238,7 +238,7 @@ HK 服务器负责运行 T5 API/数据库，并提供安装包直链：
 t5plan.com /download/        Cloudflare Pages 静态下载页
         │ 点击下载
         ▼
-hmsmiyu.com/t5/dl/1.9.0/     HK 服务器 Caddy 公共只读下载目录
+hmsmiyu.com/t5/dl/1.10.0/     HK 服务器 Caddy 公共只读下载目录
 ```
 
 这样可以避开 Cloudflare Pages 单文件大小限制，Android APK 不再需要拆分为
@@ -259,10 +259,10 @@ npx wrangler pages deploy dist --project-name t5plan --branch main
 ```bash
 curl -fsS https://t5plan.com/download/ | grep -o 'assets/index-[^"]*'
 curl -I https://t5plan.com/apk
-curl -I https://hmsmiyu.com/t5/dl/1.9.0/t5-plan-android-release-test.apk
+curl -I https://hmsmiyu.com/t5/dl/1.10.0/t5-plan-android-release-test.apk
 ```
 
-当前下载页已指向 `1.9.0`：Windows EXE、Windows 便携 ZIP、Android APK 均从 HK
+当前下载页已指向 `1.10.0`：Windows EXE、Windows 便携 ZIP、Android APK 均从 HK
 服务器 HTTPS 直链下载，SHA-256 校验文件也在同一目录。
 
 ## 9. 故障排查

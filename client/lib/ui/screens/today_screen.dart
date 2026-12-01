@@ -302,7 +302,7 @@ class _QuickAdd extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(12, 2, 6, 2),
       child: Row(
         children: [
-          const Icon(Icons.add_circle_outline, size: 20, color: AppColors.blue),
+          Icon(Icons.add_circle_outline, size: 20, color: AppColors.blue),
           const SizedBox(width: 9),
           Expanded(
             child: TextField(
@@ -407,7 +407,7 @@ class _WorkflowBar extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Icon(Icons.route_outlined, size: 18, color: AppColors.blue),
+              Icon(Icons.route_outlined, size: 18, color: AppColors.blue),
               const SizedBox(width: 8),
               Text('今天的流程', style: Theme.of(context).textTheme.titleMedium),
               const Spacer(),
@@ -477,7 +477,7 @@ class _WorkflowBar extends StatelessWidget {
                   color: AppColors.blueSoft,
                   borderRadius: BorderRadius.circular(9),
                 ),
-                child: const Row(
+                child: Row(
                   children: [
                     Icon(Icons.bedtime_outlined, size: 16, color: AppColors.blue),
                     SizedBox(width: 7),
@@ -542,8 +542,8 @@ class _FlowStep extends StatelessWidget {
                   child: MouseRegion(
                     cursor: SystemMouseCursors.grab,
                     child: Container(
-                      width: 18,
-                      height: 46,
+                      width: 22,
+                      height: 50,
                       decoration: BoxDecoration(
                         border: Border(
                           right: BorderSide(
@@ -556,7 +556,7 @@ class _FlowStep extends StatelessWidget {
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(Icons.drag_indicator, size: 14, color: fg),
+                          Icon(Icons.drag_indicator, size: 15, color: fg),
                         ],
                       ),
                     ),
@@ -564,7 +564,7 @@ class _FlowStep extends StatelessWidget {
                 ),
               Expanded(
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
                   child: Row(
                     children: [
                       Icon(icon, size: 16, color: fg),
@@ -578,11 +578,11 @@ class _FlowStep extends StatelessWidget {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
-                                    fontSize: 11.5, fontWeight: FontWeight.w600)),
+                                    fontSize: 12.5, fontWeight: FontWeight.w600)),
                             Text(value,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: TextStyle(fontSize: 10.5, color: fg)),
+                                style: TextStyle(fontSize: 11.5, color: fg)),
                           ],
                         ),
                       ),
@@ -635,7 +635,7 @@ class _FocusCard extends StatelessWidget {
                   color: AppColors.blue.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(AppRadius.md),
                 ),
-                child: const Icon(Icons.center_focus_strong_outlined,
+                child: Icon(Icons.center_focus_strong_outlined,
                     size: 18, color: AppColors.blue),
               ),
               const SizedBox(width: AppSpacing.sm),
@@ -657,7 +657,7 @@ class _FocusCard extends StatelessWidget {
                 ),
               ),
               Text('${tasks.length} / 5',
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: 11.5, fontWeight: FontWeight.w600, color: AppColors.blue)),
               const SizedBox(width: 4),
               TextButton.icon(
@@ -683,7 +683,7 @@ class _FocusCard extends StatelessWidget {
                   color: AppColors.blueSoft.withValues(alpha: 0.55),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: const Column(
+                child: Column(
                   children: [
                     Icon(Icons.filter_alt_outlined, color: AppColors.blue, size: 22),
                     SizedBox(height: 6),
@@ -903,7 +903,7 @@ class _ReviewEntry extends StatelessWidget {
                   color: AppColors.blueSoft,
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: const Icon(Icons.auto_awesome_outlined, size: 18, color: AppColors.blue),
+                child: Icon(Icons.auto_awesome_outlined, size: 18, color: AppColors.blue),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -1070,7 +1070,7 @@ class _WorkflowEditorDialogState extends ConsumerState<WorkflowEditorDialog> {
               padding: const EdgeInsets.fromLTRB(20, 16, 10, 10),
               child: Row(
                 children: [
-                  const Icon(Icons.route_outlined, size: 20, color: AppColors.blue),
+                  Icon(Icons.route_outlined, size: 20, color: AppColors.blue),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Column(

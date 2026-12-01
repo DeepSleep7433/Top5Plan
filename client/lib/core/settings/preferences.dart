@@ -37,6 +37,11 @@ class AppPreferences {
   static const _kTaskOrder = 'task_manual_order';
   static const _kTaskOrderSync = 'task_manual_order_sync';
   static const _kTaskOrderUpdatedAt = 'task_manual_order_updated_at';
+  static const _kEncouragementEnabled = 'encouragement_enabled';
+  static const _kLastEncouragement = 'last_encouragement_date';
+  static const _kColorPreset = 'color_preset';
+  static const _kWallpaperGlobal = 'wallpaper_global';
+  static const _kWallpaperPages = 'wallpaper_pages';
 
   static Future<AppPreferences> load() async {
     final prefs = await SharedPreferences.getInstance();
@@ -150,6 +155,57 @@ class AppPreferences {
 
   set taskManualOrderUpdatedAt(int value) =>
       _prefs.setInt(_kTaskOrderUpdatedAt, value);
+
+  bool get encouragementEnabled => _prefs.getBool(_kEncouragementEnabled) ?? true;
+
+  set encouragementEnabled(bool value) =>
+      _prefs.setBool(_kEncouragementEnabled, value);
+
+  String get lastEncouragementDate =>
+      _prefs.getString(_kLastEncouragement) ?? '';
+
+  set lastEncouragementDate(String value) =>
+      _prefs.setString(_kLastEncouragement, value);
+
+  String get colorPreset => _prefs.getString(_kColorPreset) ?? 'mist';
+
+  set colorPreset(String value) => _prefs.setString(_kColorPreset, value);
+
+  String get wallpaperGlobal => _prefs.getString(_kWallpaperGlobal) ?? '';
+
+  set wallpaperGlobal(String value) => _prefs.setString(_kWallpaperGlobal, value);
+
+  Map<String, String> get wallpaperPages {
+    final raw = _prefs.getString(_kWallpaperPages);
+    if (raw == null || raw.isEmpty) return {};
+    try {
+      final decoded = jsonDecode(raw) as Map<String, dynamic>;
+      return {
+        for (final e in decoded.entries)
+          if (e.value is String) e.key: e.value as String,
+      };
+    } catch (_) {
+      return {};
+    }
+  }
+
+  String wallpaperForPage(String page) =>
+      wallpaperPages[page] ?? wallpaperGlobal;
+
+  void setWallpaperForPage(String page, String path) {
+    final map = wallpaperPages;
+    if (path.isEmpty) {
+      map.remove(page);
+    } else {
+      map[page] = path;
+    }
+    _prefs.setString(_kWallpaperPages, jsonEncode(map));
+  }
+
+  void clearWallpaper() {
+    _prefs.remove(_kWallpaperGlobal);
+    _prefs.remove(_kWallpaperPages);
+  }
   set timezone(String v) => _prefs.setString(_kTimezone, v);
 
   int get focusMinutes => _prefs.getInt(_kFocusMinutes) ?? 25;
