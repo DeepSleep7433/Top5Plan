@@ -27,8 +27,8 @@
     "client_endpoint": "/t5/api/v1/app-updates/latest",
     "windows_download": "https://hmsmiyu.com/t5/dl/1.13.0/t5-setup-1.13.0-x64.exe",
     "android_download": "https://hmsmiyu.com/t5/dl/1.13.0/t5-plan-android-release-test.apk",
-    "windows_sha256": "e6153433d2e0d61df8c962629ee15c81fcc1ca3ab667aea6446f8bff62e0687d",
-    "android_sha256": "7656998f743d16a92682930c3160651479b9aa29def1404682bc3be1de74fc4e",
+    "windows_sha256": "6f2ad72dea6526d6f822c25fbb3540ea68b6b056076d69e1fba418f8df62f562",
+    "android_sha256": "deb32db612cd4c3013323bfc8f83a3ed02279260dfccac3a433aa5e5234f6914",
     "client_check": "manual + startup/resume + every 6 hours",
     "auto_install": false,
     "android_install": "HTTPS download -> SHA-256 verification -> FileProvider -> system installer"
@@ -37,13 +37,17 @@
     "completion-count bar chart in review detail",
     "trend line overlaid on completion bars",
     "up/down/stable trend badge",
-    "hover tooltip with completion and focus"
+    "hover tooltip with completion and focus",
+    "trend line toggle",
+    "GitHub-style 365-day completion heatmap",
+    "narrower bounded bar chart"
   ],
   "verified": [
     "flutter test --no-pub: 40 tests passed",
     "go test ./... and go vet ./... passed",
     "Windows 1.13.0+15 covered install and launch",
-    "Android APK v2 signature and versionCode 15"
+    "Android APK v2 signature and versionCode 15",
+    "heatmap grid and trend toggle compiled into release"
   ],
   "known_blockers": [
     "trend line is visual only, not predictive",

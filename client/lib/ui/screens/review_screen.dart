@@ -83,7 +83,11 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
                 const SizedBox(height: 10),
                 _ReviewSummary(filled: filled, review: review),
                 const SizedBox(height: 10),
-                _TrendCard(summary: rangeDetail.value?.summary, loading: rangeDetail.isLoading),
+                _TrendCard(
+                  summary: rangeDetail.value?.summary,
+                  loading: rangeDetail.isLoading,
+                  days: rangeDetail.value?.days ?? const [],
+                ),
                 const SizedBox(height: 10),
                 _RangeDetailCard(
                   detail: rangeDetail,
@@ -309,22 +313,55 @@ class _ReviewSummary extends StatelessWidget {
   }
 }
 
-class _TrendCard extends StatelessWidget {
-  const _TrendCard({required this.summary, required this.loading});
+class _TrendCard extends StatefulWidget {
+  const _TrendCard({
+    required this.summary,
+    required this.loading,
+    required this.days,
+  });
   final WeeklySummary? summary;
   final bool loading;
+  final List<WeeklyDayMetric> days;
+
+  @override
+  State<_TrendCard> createState() => _TrendCardState();
+}
+
+class _TrendCardState extends State<_TrendCard> {
+  bool _showTrendLine = true;
 
   @override
   Widget build(BuildContext context) {
-    final s = summary;
+    final s = widget.summary;
+    final trend = _trendLabel(widget.days);
+    final trendColor = trend == '上升'
+        ? AppColors.success
+        : trend == '下降'
+            ? AppColors.warning
+            : AppColors.muted;
     return SectionCard(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const SectionTitle('趋势', subtitle: '统计当前选择范围内的记录'),
+          SectionTitle(
+            '趋势',
+            subtitle: '统计当前选择范围内的记录',
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text('趋势线',
+                    style: TextStyle(fontSize: 10.5, color: AppColors.muted)),
+                Switch.adaptive(
+                  value: _showTrendLine,
+                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  onChanged: (v) => setState(() => _showTrendLine = v),
+                ),
+              ],
+            ),
+          ),
           const SizedBox(height: 10),
-          if (loading && s == null)
+          if (widget.loading && s == null)
             const LinearProgressIndicator(minHeight: 3)
           else
             Wrap(
@@ -340,9 +377,54 @@ class _TrendCard extends StatelessWidget {
                 _WeekMetric(label: '关键决策', value: '${s?.decisions ?? 0}'),
               ],
             ),
+          if (widget.days.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                const Text('柱高 = 每日完成数量',
+                    style: TextStyle(fontSize: 10.5, color: AppColors.muted)),
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: trendColor.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(5),
+                  ),
+                  child: Text('趋势 $trend',
+                      style: TextStyle(
+                          fontSize: 10,
+                          color: trendColor,
+                          fontWeight: FontWeight.w600)),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 520),
+                child: _CompletionBarChart(
+                  days: widget.days,
+                  showEveryLabel: widget.days.length <= 7,
+                  showTrendLine: _showTrendLine,
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );
+  }
+
+  static String _trendLabel(List<WeeklyDayMetric> days) {
+    if (days.isEmpty) return '平稳';
+    final mid = days.length ~/ 2;
+    final first = days.take(mid).fold<int>(0, (sum, d) => sum + d.completedTasks);
+    final second = days.skip(mid).fold<int>(0, (sum, d) => sum + d.completedTasks);
+    if (first == 0 && second == 0) return '平稳';
+    if (second > first * 1.2) return '上升';
+    if (second < first * 0.8) return '下降';
+    return '平稳';
   }
 }
 
@@ -382,6 +464,9 @@ class _RangeDetailCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final heatmap = ref.watch(
+      completionHeatmapProvider(businessDateOf(DateTime.now())),
+    );
     return SectionCard(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
       child: detail.when(
@@ -393,12 +478,6 @@ class _RangeDetailCard extends ConsumerWidget {
           final reviewDays = data.days.where((d) => d.reviewed).length;
           final profile = _profileText(data, days, focusDays, reviewDays);
           final encouragement = _encouragement(days, focusDays, reviewDays);
-          final trend = _trendLabel(data.days);
-          final trendColor = trend == '上升'
-              ? AppColors.success
-              : trend == '下降'
-                  ? AppColors.warning
-                  : AppColors.muted;
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -428,29 +507,11 @@ class _RangeDetailCard extends ConsumerWidget {
                   ],
                 ),
               ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  const Text('柱高 = 每日完成数量',
-                      style: TextStyle(fontSize: 10.5, color: AppColors.muted)),
-                  const SizedBox(width: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: trendColor.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(5),
-                    ),
-                    child: Text('趋势 $trend',
-                        style: TextStyle(
-                            fontSize: 10, color: trendColor, fontWeight: FontWeight.w600)),
-                  ),
-                  const Spacer(),
-                  const Text('折线 = 趋势',
-                      style: TextStyle(fontSize: 9.5, color: AppColors.muted)),
-                ],
+              const SizedBox(height: 10),
+              _YearHeatmap(
+                days: heatmap.value ?? const [],
+                loading: heatmap.isLoading,
               ),
-              const SizedBox(height: 4),
-              _CompletionBarChart(days: data.days, showEveryLabel: days <= 7),
               const SizedBox(height: 10),
               Container(
                 padding: const EdgeInsets.all(10),
@@ -564,17 +625,6 @@ class _RangeDetailCard extends ConsumerWidget {
     return '已经有一些推进了。下一步只选一件最重要的事，做完再扩展。';
   }
 
-  static String _trendLabel(List<WeeklyDayMetric> days) {
-    if (days.isEmpty) return '平稳';
-    final mid = days.length ~/ 2;
-    final first = days.take(mid).fold<int>(0, (sum, d) => sum + d.completedTasks);
-    final second = days.skip(mid).fold<int>(0, (sum, d) => sum + d.completedTasks);
-    if (first == 0 && second == 0) return '平稳';
-    if (second > first * 1.2) return '上升';
-    if (second < first * 0.8) return '下降';
-    return '平稳';
-  }
-
   Future<void> _carry(BuildContext context, WidgetRef ref) async {
     final today = businessDateOf(DateTime.now());
     final count = await ref.read(taskRepositoryProvider).carryOverOpenIssuesToDate(today);
@@ -587,10 +637,119 @@ class _RangeDetailCard extends ConsumerWidget {
   }
 }
 
+class _YearHeatmap extends StatelessWidget {
+  const _YearHeatmap({required this.days, required this.loading});
+  final List<WeeklyDayMetric> days;
+  final bool loading;
+
+  @override
+  Widget build(BuildContext context) {
+    if (loading && days.isEmpty) {
+      return const LinearProgressIndicator(minHeight: 3);
+    }
+    if (days.isEmpty) return const SizedBox.shrink();
+    final counts = {for (final d in days) d.date: d.completedTasks};
+    final start = DateTime.parse(days.first.date);
+    final end = DateTime.parse(days.last.date);
+    final gridStart = start.subtract(Duration(days: start.weekday - 1));
+    final gridEnd = end.add(Duration(days: 7 - end.weekday));
+    final weekCount = gridEnd.difference(gridStart).inDays ~/ 7 + 1;
+    final base = Theme.of(context).colorScheme.surfaceContainerHighest;
+    final green = AppColors.success;
+    Color cellColor(int count) {
+      if (count <= 0) return base;
+      final level = count <= 1 ? 1 : count <= 3 ? 2 : count <= 5 ? 3 : 4;
+      return Color.alphaBlend(green.withValues(alpha: 0.16 + level * 0.16), base);
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const Text('过去365天完成热力',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+            const Spacer(),
+            const Text('少', style: TextStyle(fontSize: 9.5, color: AppColors.muted)),
+            const SizedBox(width: 4),
+            for (var i = 0; i < 5; i++)
+              Container(
+                width: 10,
+                height: 10,
+                margin: const EdgeInsets.only(right: 3),
+                decoration: BoxDecoration(
+                  color: cellColor(i),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            const Text('多', style: TextStyle(fontSize: 9.5, color: AppColors.muted)),
+          ],
+        ),
+        const SizedBox(height: 6),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (var week = 0; week < weekCount; week++)
+                Column(
+                  children: [
+                    for (var weekday = 0; weekday < 7; weekday++)
+                      _HeatCell(
+                        date: gridStart.add(Duration(days: week * 7 + weekday)),
+                        count: counts[businessDateOf(
+                              gridStart.add(Duration(days: week * 7 + weekday)),
+                            )] ??
+                            0,
+                        color: cellColor(counts[businessDateOf(
+                              gridStart.add(Duration(days: week * 7 + weekday)),
+                            )] ??
+                            0),
+                      ),
+                  ],
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _HeatCell extends StatelessWidget {
+  const _HeatCell({required this.date, required this.count, required this.color});
+  final DateTime date;
+  final int count;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final key = businessDateOf(date);
+    return Tooltip(
+      message: '$key\n完成 $count 项',
+      waitDuration: const Duration(milliseconds: 250),
+      child: Container(
+        width: 10,
+        height: 10,
+        margin: const EdgeInsets.all(1),
+        decoration: BoxDecoration(
+          color: color,
+          borderRadius: BorderRadius.circular(2),
+        ),
+      ),
+    );
+  }
+}
+
 class _CompletionBarChart extends StatelessWidget {
-  const _CompletionBarChart({required this.days, required this.showEveryLabel});
+  const _CompletionBarChart({
+    required this.days,
+    required this.showEveryLabel,
+    this.showTrendLine = true,
+  });
   final List<WeeklyDayMetric> days;
   final bool showEveryLabel;
+  final bool showTrendLine;
 
   @override
   Widget build(BuildContext context) {
@@ -600,15 +759,16 @@ class _CompletionBarChart extends StatelessWidget {
       height: 108,
       child: Stack(
         children: [
-          Positioned.fill(
-            child: CustomPaint(
-              painter: _CompletionTrendPainter(
-                values: [for (final d in days) d.completedTasks],
-                maxValue: maxValue,
-                color: lineColor,
+          if (showTrendLine)
+            Positioned.fill(
+              child: CustomPaint(
+                painter: _CompletionTrendPainter(
+                  values: [for (final d in days) d.completedTasks],
+                  maxValue: maxValue,
+                  color: lineColor,
+                ),
               ),
             ),
-          ),
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [

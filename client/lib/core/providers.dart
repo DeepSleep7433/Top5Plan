@@ -777,6 +777,11 @@ final rangeDetailProvider = FutureProvider.autoDispose
   return ref.watch(taskRepositoryProvider).rangeDetail(range.startDate, range.days);
 });
 
+final completionHeatmapProvider = FutureProvider.autoDispose
+    .family<List<WeeklyDayMetric>, String>((ref, endDate) {
+  return ref.watch(taskRepositoryProvider).completionHeatmap(endDate);
+});
+
 final todayCompletedProvider = StreamProvider.autoDispose((ref) {
   return ref.watch(taskRepositoryProvider).watchTodayCompletedCount();
 });

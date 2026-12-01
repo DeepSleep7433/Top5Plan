@@ -1054,6 +1054,38 @@ class TaskRepository {
     );
   }
 
+  Future<List<WeeklyDayMetric>> completionHeatmap(
+    String endDate, {
+    int days = 365,
+  }) async {
+    final end = DateTime.parse('${endDate}T00:00:00Z');
+    final start = end.subtract(Duration(days: days - 1));
+    final endExclusive = end.add(const Duration(days: 1));
+    final rows = await db.customSelect(
+      "SELECT date(completed_at,'unixepoch','localtime') AS day, COUNT(*) AS count "
+      'FROM tasks WHERE deleted=0 AND completed_at IS NOT NULL '
+      'AND completed_at >= ? AND completed_at < ? GROUP BY day',
+      variables: [
+        Variable.withDateTime(start.toUtc()),
+        Variable.withDateTime(endExclusive.toUtc()),
+      ],
+      readsFrom: {db.tasks},
+    ).get();
+    final counts = {
+      for (final row in rows)
+        row.data['day']?.toString() ?? '': (row.data['count'] as num?)?.toInt() ?? 0,
+    };
+    return [
+      for (var i = 0; i < days; i++)
+        WeeklyDayMetric(
+          date: businessDateOf(DateTime.parse(endDate).subtract(Duration(days: days - 1 - i))),
+          completedTasks: counts[businessDateOf(DateTime.parse(endDate).subtract(Duration(days: days - 1 - i)))] ?? 0,
+          focusSeconds: 0,
+          reviewed: false,
+        ),
+    ];
+  }
+
   Future<WeeklyDetail> weeklyDetail(String date) async {
     final day = DateTime.parse(date);
     final startDate = businessDateOf(
