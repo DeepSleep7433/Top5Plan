@@ -1,0 +1,52 @@
+{
+  "product": "T5 决策与待办",
+  "version": "1.13.1",
+  "build_number": 16,
+  "release_date": "2026-12-01",
+  "status": "engineering-delivery-with-documented-blockers",
+  "production": {
+    "client_base_url": "https://hmsmiyu.com/t5",
+    "healthcheck": "https://hmsmiyu.com/t5/readyz",
+    "download_page": "https://t5plan.com/download/",
+    "server_version": "1.13.1",
+    "auto_deploy": "Gitea main -> HK t5-autodeploy.timer every 2 minutes"
+  },
+  "artifacts": {
+    "windows_exe_installer": "windows/t5-setup-1.13.1-x64.exe",
+    "windows_portable": "windows/t5-windows-release-portable.zip",
+    "android_apk": "android/t5-plan-android-release-test.apk"
+  },
+  "checksums": "SHA256SUMS.txt",
+  "signing": {
+    "windows_exe_installer": "self-signed code signing certificate, CN=T5Plan Development (untrusted CA)",
+    "android_apk": "self-signed release keystore, CN=T5Plan Release, v2 verified",
+    "android_cert_sha256": "44837f792ab7f7ce3d48cfd394d596a9599fa55fd19eef09652547feada11118",
+    "windows_cert_thumbprint": "D5F87BDB8BEC9BC04370DB0B363B2F1CA42C0FFD"
+  },
+  "update_announcement": {
+    "client_endpoint": "/t5/api/v1/app-updates/latest",
+    "windows_download": "https://hmsmiyu.com/t5/dl/1.13.1/t5-setup-1.13.1-x64.exe",
+    "android_download": "https://hmsmiyu.com/t5/dl/1.13.1/t5-plan-android-release-test.apk",
+    "windows_sha256": "93929545c37ae252ebef4f0ea18a4126295400090f139051859bb303709c9471",
+    "android_sha256": "413989bbf72d3f64263b3bb0e5f17b09b5b7780ea4e274cd9628a870e2ac1133",
+    "client_check": "manual + startup/resume + every 6 hours",
+    "auto_install": false,
+    "android_install": "HTTPS download -> SHA-256 verification -> FileProvider -> system installer"
+  },
+  "features": [
+    "unified form typography and icon sizes",
+    "compact search field 220x36",
+    "consistent input decoration density",
+    "OCR upload icon scale correction"
+  ],
+  "verified": [
+    "flutter test --no-pub: 40 tests passed",
+    "Windows 1.13.1+16 covered install and launch",
+    "Android APK v2 signature and versionCode 16"
+  ],
+  "known_blockers": [
+    "some feature-specific icons intentionally remain 20-24px",
+    "Android real-device ML Kit and in-app update not tested",
+    "free trusted Windows code signing certificate unavailable"
+  ]
+}

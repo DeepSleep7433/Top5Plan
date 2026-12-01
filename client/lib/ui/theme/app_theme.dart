@@ -130,6 +130,11 @@ ThemeData buildAppTheme(
           height: 1.35,
           color: palette.muted,
         ),
+        bodyLarge: base.textTheme.bodyLarge?.copyWith(
+          fontSize: 14,
+          height: 1.4,
+          color: palette.text,
+        ),
         labelLarge: base.textTheme.labelLarge?.copyWith(
           fontWeight: FontWeight.w600,
           color: palette.text,
@@ -143,6 +148,14 @@ ThemeData buildAppTheme(
       textColor: palette.text,
       selectedColor: palette.onPrimarySoft,
       selectedTileColor: palette.primarySoft,
+    ),
+    iconButtonTheme: IconButtonThemeData(
+      style: ButtonStyle(
+        iconSize: const WidgetStatePropertyAll(18),
+        minimumSize: const WidgetStatePropertyAll(Size(32, 32)),
+        padding: const WidgetStatePropertyAll(EdgeInsets.zero),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      ),
     ),
     appBarTheme: AppBarTheme(
       backgroundColor: palette.surface,
@@ -189,7 +202,14 @@ ThemeData buildAppTheme(
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: palette.inputBg,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+      isDense: true,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+      prefixIconConstraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+      suffixIconConstraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+      labelStyle: TextStyle(color: palette.muted, fontSize: 12.5),
+      floatingLabelStyle: TextStyle(color: palette.primary, fontSize: 12),
+      helperStyle: TextStyle(color: palette.muted, fontSize: 10.5),
+      errorStyle: TextStyle(color: palette.dangerFg, fontSize: 10.5),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(9),
         borderSide: BorderSide(color: palette.control),
@@ -202,7 +222,7 @@ ThemeData buildAppTheme(
         borderRadius: BorderRadius.circular(9),
         borderSide: BorderSide(color: palette.primary, width: 1.5),
       ),
-      hintStyle: TextStyle(color: palette.muted, fontSize: 13),
+      hintStyle: TextStyle(color: palette.muted, fontSize: 12.5),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(

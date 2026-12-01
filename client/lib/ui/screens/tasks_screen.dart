@@ -204,12 +204,12 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
             ),
           ),
           SizedBox(
-            width: 210,
-            height: 34,
+            width: 220,
+            height: 36,
             child: TextField(
               controller: _search,
               focusNode: _searchFocus,
-              style: const TextStyle(fontSize: 12.5),
+              style: const TextStyle(fontSize: 13),
               textAlignVertical: TextAlignVertical.center,
               onChanged: (v) {
                 _debounce?.cancel();
@@ -219,12 +219,12 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
               },
               decoration: InputDecoration(
                 hintText: '搜索标题或备注',
-                hintStyle: const TextStyle(fontSize: 11.5),
+                hintStyle: const TextStyle(fontSize: 12),
                 isDense: true,
                 contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-                prefixIcon: const Icon(Icons.search, size: 15),
+                prefixIcon: const Icon(Icons.search, size: 16),
                 prefixIconConstraints:
-                    const BoxConstraints(minWidth: 30, minHeight: 30),
+                    const BoxConstraints(minWidth: 32, minHeight: 32),
                 suffixIcon: _search.text.isEmpty
                     ? null
                     : IconButton(
