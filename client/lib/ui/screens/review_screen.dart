@@ -389,14 +389,16 @@ class _RangeDetailCard extends ConsumerWidget {
         error: (e, _) => Text('详情加载失败：$e',
             style: const TextStyle(fontSize: 11, color: AppColors.danger)),
         data: (data) {
-          final maxFocus = data.days.fold<int>(
-            1,
-            (m, d) => math.max(m, d.focusSeconds),
-          );
           final focusDays = data.days.where((d) => d.focusSeconds > 0).length;
           final reviewDays = data.days.where((d) => d.reviewed).length;
           final profile = _profileText(data, days, focusDays, reviewDays);
           final encouragement = _encouragement(days, focusDays, reviewDays);
+          final trend = _trendLabel(data.days);
+          final trendColor = trend == '上升'
+              ? AppColors.success
+              : trend == '下降'
+                  ? AppColors.warning
+                  : AppColors.muted;
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -426,44 +428,29 @@ class _RangeDetailCard extends ConsumerWidget {
                   ],
                 ),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 8),
               Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  for (var index = 0; index < data.days.length; index++)
-                    Expanded(
-                      child: Padding(
-                        padding: EdgeInsets.symmetric(horizontal: days > 7 ? 1 : 3),
-                        child: Tooltip(
-                          message: '${data.days[index].date}\n'
-                              '完成 ${data.days[index].completedTasks} 项\n'
-                              '专注 ${formatDuration(data.days[index].focusSeconds)}',
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.end,
-                            children: [
-                              Container(
-                                height: 8 + 28 * (data.days[index].focusSeconds / maxFocus),
-                                decoration: BoxDecoration(
-                                  color: data.days[index].reviewed
-                                      ? AppColors.success
-                                      : AppColors.blue,
-                                  borderRadius: BorderRadius.circular(4),
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                days <= 7 || index % 5 == 0 || index == data.days.length - 1
-                                    ? data.days[index].date.substring(5)
-                                    : '',
-                                style: const TextStyle(fontSize: 8.5, color: AppColors.muted),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
+                  const Text('柱高 = 每日完成数量',
+                      style: TextStyle(fontSize: 10.5, color: AppColors.muted)),
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: trendColor.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(5),
                     ),
+                    child: Text('趋势 $trend',
+                        style: TextStyle(
+                            fontSize: 10, color: trendColor, fontWeight: FontWeight.w600)),
+                  ),
+                  const Spacer(),
+                  const Text('折线 = 趋势',
+                      style: TextStyle(fontSize: 9.5, color: AppColors.muted)),
                 ],
               ),
+              const SizedBox(height: 4),
+              _CompletionBarChart(days: data.days, showEveryLabel: days <= 7),
               const SizedBox(height: 10),
               Container(
                 padding: const EdgeInsets.all(10),
@@ -577,6 +564,17 @@ class _RangeDetailCard extends ConsumerWidget {
     return '已经有一些推进了。下一步只选一件最重要的事，做完再扩展。';
   }
 
+  static String _trendLabel(List<WeeklyDayMetric> days) {
+    if (days.isEmpty) return '平稳';
+    final mid = days.length ~/ 2;
+    final first = days.take(mid).fold<int>(0, (sum, d) => sum + d.completedTasks);
+    final second = days.skip(mid).fold<int>(0, (sum, d) => sum + d.completedTasks);
+    if (first == 0 && second == 0) return '平稳';
+    if (second > first * 1.2) return '上升';
+    if (second < first * 0.8) return '下降';
+    return '平稳';
+  }
+
   Future<void> _carry(BuildContext context, WidgetRef ref) async {
     final today = businessDateOf(DateTime.now());
     final count = await ref.read(taskRepositoryProvider).carryOverOpenIssuesToDate(today);
@@ -587,6 +585,123 @@ class _RangeDetailCard extends ConsumerWidget {
           count == 0 ? '今日决策槽已满，未承接新问题' : '已承接 $count 个未解决问题到今日决策');
     }
   }
+}
+
+class _CompletionBarChart extends StatelessWidget {
+  const _CompletionBarChart({required this.days, required this.showEveryLabel});
+  final List<WeeklyDayMetric> days;
+  final bool showEveryLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final maxValue = days.fold<int>(1, (m, d) => math.max(m, d.completedTasks));
+    final lineColor = Theme.of(context).colorScheme.primary;
+    return SizedBox(
+      height: 108,
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: CustomPaint(
+              painter: _CompletionTrendPainter(
+                values: [for (final d in days) d.completedTasks],
+                maxValue: maxValue,
+                color: lineColor,
+              ),
+            ),
+          ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              for (var index = 0; index < days.length; index++)
+                Expanded(
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(horizontal: days.length > 7 ? 1 : 3),
+                    child: Tooltip(
+                      message: '${days[index].date}\n'
+                          '完成 ${days[index].completedTasks} 项\n'
+                          '专注 ${formatDuration(days[index].focusSeconds)}',
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          Container(
+                            height: 8 + 64 * (days[index].completedTasks / maxValue),
+                            decoration: BoxDecoration(
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .primary
+                                  .withValues(alpha: 0.78),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            showEveryLabel ||
+                                    index % 5 == 0 ||
+                                    index == days.length - 1
+                                ? days[index].date.substring(5)
+                                : '',
+                            style: const TextStyle(fontSize: 8.5, color: AppColors.muted),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CompletionTrendPainter extends CustomPainter {
+  const _CompletionTrendPainter({
+    required this.values,
+    required this.maxValue,
+    required this.color,
+  });
+
+  final List<int> values;
+  final int maxValue;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (values.isEmpty) return;
+    final baseline = size.height - 22;
+    const barMax = 64.0;
+    const barMin = 8.0;
+    final slot = size.width / values.length;
+    final path = Path();
+    for (var i = 0; i < values.length; i++) {
+      final x = slot * (i + 0.5);
+      final height = barMin + barMax * (values[i] / maxValue);
+      final y = baseline - height;
+      if (i == 0) {
+        path.moveTo(x, y);
+      } else {
+        path.lineTo(x, y);
+      }
+    }
+    final linePaint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.6
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    canvas.drawPath(path, linePaint);
+    final dotPaint = Paint()..color = color;
+    for (var i = 0; i < values.length; i++) {
+      final x = slot * (i + 0.5);
+      final height = barMin + barMax * (values[i] / maxValue);
+      canvas.drawCircle(Offset(x, baseline - height), 2.2, dotPaint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _CompletionTrendPainter oldDelegate) =>
+      oldDelegate.values != values || oldDelegate.color != color;
 }
 
 class _DecisionCard extends ConsumerStatefulWidget {

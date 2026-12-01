@@ -1,0 +1,5 @@
+df8866eda7733d11508c7343b4f3decd1b65b42307b7f864c49912778070e3fd *README.md
+fad97fd2a63ff98b2991ac6780a327c5d26fd9cc063fac6923bb4fac6655088d *manifest.json
+e6153433d2e0d61df8c962629ee15c81fcc1ca3ab667aea6446f8bff62e0687d *windows/t5-setup-1.13.0-x64.exe
+9b497249bb5d417f9d0c645040da4fdcf3721be6b07eea97d6f3bf3a2c83c2c7 *windows/t5-windows-release-portable.zip
+7656998f743d16a92682930c3160651479b9aa29def1404682bc3be1de74fc4e *android/t5-plan-android-release-test.apk
