@@ -64,6 +64,7 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
       unawaited(ref.read(workflowStepsProvider.notifier).pullFromServer());
       unawaited(ref.read(gamificationProvider.notifier).pullFromServer());
       unawaited(ref.read(taskOrderProvider.notifier).pullFromServer());
+      unawaited(ref.read(appearanceProvider.notifier).pullFromServer());
       unawaited(ref.read(reminderServiceProvider).rescheduleAll().catchError((_) {}));
       unawaited(_checkForUpdates());
       unawaited(_maybeEncourage());
@@ -74,6 +75,7 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
         unawaited(ref.read(workflowStepsProvider.notifier).pullFromServer());
         unawaited(ref.read(gamificationProvider.notifier).pullFromServer());
         unawaited(ref.read(taskOrderProvider.notifier).pullFromServer());
+        unawaited(ref.read(appearanceProvider.notifier).pullFromServer());
       });
     });
     _connectivity = Connectivity().onConnectivityChanged.listen((results) {
@@ -98,6 +100,7 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
       unawaited(ref.read(workflowStepsProvider.notifier).pullFromServer());
       unawaited(ref.read(gamificationProvider.notifier).pullFromServer());
       unawaited(ref.read(taskOrderProvider.notifier).pullFromServer());
+      unawaited(ref.read(appearanceProvider.notifier).pullFromServer());
       unawaited(_checkForUpdates());
     }
   }

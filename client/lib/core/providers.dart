@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -19,60 +20,212 @@ import 'time/account_clock.dart';
 
 final appPreferencesProvider = Provider<AppPreferences>((ref) => throw UnimplementedError());
 
-class ColorPresetNotifier extends Notifier<AppColorPreset> {
-  @override
-  AppColorPreset build() =>
-      AppColorPreset.fromName(ref.read(appPreferencesProvider).colorPreset);
+class AppearanceState {
+  const AppearanceState({
+    required this.themeMode,
+    required this.preset,
+    required this.pageThemes,
+    required this.updatedAt,
+  });
 
-  void setPreset(AppColorPreset preset) {
-    ref.read(appPreferencesProvider).colorPreset = preset.name;
-    state = preset;
-  }
+  final ThemeMode themeMode;
+  final AppColorPreset preset;
+  final Map<String, ThemeMode?> pageThemes;
+  final int updatedAt;
 }
 
-final colorPresetProvider =
-    NotifierProvider<ColorPresetNotifier, AppColorPreset>(
-  ColorPresetNotifier.new,
-  name: 'colorPreset',
-);
+class AppearanceNotifier extends Notifier<AppearanceState> {
+  Timer? _pushTimer;
+  bool _pushing = false;
+  bool _pendingPush = false;
+  static const _pages = ['today', 'tasks', 'issues', 'review', 'focus', 'settings'];
 
-class PageThemeNotifier extends Notifier<Map<String, ThemeMode?>> {
   @override
-  Map<String, ThemeMode?> build() {
-    final raw = ref.read(appPreferencesProvider).pageThemeModes;
-    return {
-      for (final e in raw.entries)
-        e.key: switch (e.value) {
-          'light' => ThemeMode.light,
-          'dark' => ThemeMode.dark,
-          'system' => ThemeMode.system,
-          _ => null,
-        },
-    };
+  AppearanceState build() {
+    ref.onDispose(() => _pushTimer?.cancel());
+    final prefs = ref.read(appPreferencesProvider);
+    return AppearanceState(
+      themeMode: _modeFromString(prefs.themeMode),
+      preset: AppColorPreset.fromName(prefs.colorPreset),
+      pageThemes: {
+        for (final e in prefs.pageThemeModes.entries)
+          e.key: _optionalModeFromString(e.value),
+      },
+      updatedAt: prefs.appearanceUpdatedAt,
+    );
+  }
+
+  static ThemeMode _modeFromString(String value) => switch (value) {
+        'light' => ThemeMode.light,
+        'dark' => ThemeMode.dark,
+        _ => ThemeMode.system,
+      };
+
+  static ThemeMode? _optionalModeFromString(String value) => switch (value) {
+        'light' => ThemeMode.light,
+        'dark' => ThemeMode.dark,
+        'system' => ThemeMode.system,
+        _ => null,
+      };
+
+  static String _modeName(ThemeMode mode) => switch (mode) {
+        ThemeMode.light => 'light',
+        ThemeMode.dark => 'dark',
+        ThemeMode.system => 'system',
+      };
+
+  String? get _platformKey {
+    if (Platform.isWindows) return 'windows';
+    if (Platform.isAndroid) return 'android';
+    return null;
+  }
+
+  void _save(AppearanceState next) {
+    final prefs = ref.read(appPreferencesProvider);
+    prefs.themeMode = _modeName(next.themeMode);
+    prefs.colorPreset = next.preset.name;
+    for (final page in _pages) {
+      final mode = next.pageThemes[page];
+      prefs.setPageThemeMode(page, mode == null ? 'inherit' : _modeName(mode));
+    }
+    prefs.appearanceUpdatedAt = next.updatedAt;
+    state = next;
+    _pushTimer?.cancel();
+    _pushTimer = Timer(const Duration(milliseconds: 600), () {
+      unawaited(pushToServer());
+    });
+  }
+
+  void setThemeMode(ThemeMode mode) {
+    _save(AppearanceState(
+      themeMode: mode,
+      preset: state.preset,
+      pageThemes: state.pageThemes,
+      updatedAt: DateTime.now().millisecondsSinceEpoch,
+    ));
+  }
+
+  void setPreset(AppColorPreset preset) {
+    _save(AppearanceState(
+      themeMode: state.themeMode,
+      preset: preset,
+      pageThemes: state.pageThemes,
+      updatedAt: DateTime.now().millisecondsSinceEpoch,
+    ));
   }
 
   void setPage(String page, String value) {
-    ref.read(appPreferencesProvider).setPageThemeMode(page, value);
-    final mode = switch (value) {
-      'light' => ThemeMode.light,
-      'dark' => ThemeMode.dark,
-      'system' => ThemeMode.system,
-      _ => null,
-    };
-    final next = {...state};
+    final mode = _optionalModeFromString(value);
+    final pageThemes = {...state.pageThemes};
     if (mode == null) {
-      next.remove(page);
+      pageThemes.remove(page);
     } else {
-      next[page] = mode;
+      pageThemes[page] = mode;
     }
-    state = next;
+    _save(AppearanceState(
+      themeMode: state.themeMode,
+      preset: state.preset,
+      pageThemes: pageThemes,
+      updatedAt: DateTime.now().millisecondsSinceEpoch,
+    ));
+  }
+
+  Future<void> pullFromServer() async {
+    final platform = _platformKey;
+    if (platform == null) return;
+    final prefs = ref.read(appPreferencesProvider);
+    final token = await prefs.readToken();
+    if (token == null || token.isEmpty) return;
+    try {
+      final remote = await ref.read(apiClientProvider).getSettings();
+      final appearances = (remote['settings'] as Map?)?['appearances'];
+      final raw = appearances is Map ? appearances[platform] : null;
+      if (raw is! Map) {
+        await pushToServer(remote: remote);
+        return;
+      }
+      final serverUpdatedAt = (raw['updated_at'] as num?)?.toInt() ?? 0;
+      if (serverUpdatedAt <= state.updatedAt) {
+        if (state.updatedAt > serverUpdatedAt) await pushToServer(remote: remote);
+        return;
+      }
+      final pageModesRaw = raw['page_theme_modes'] as Map? ?? const {};
+      final pageThemes = <String, ThemeMode?>{};
+      for (final page in _pages) {
+        final value = pageModesRaw[page]?.toString();
+        if (value != null) pageThemes[page] = _optionalModeFromString(value);
+      }
+      final next = AppearanceState(
+        themeMode: _modeFromString(raw['theme_mode']?.toString() ?? 'system'),
+        preset: AppColorPreset.fromName(raw['color_preset']?.toString()),
+        pageThemes: pageThemes,
+        updatedAt: serverUpdatedAt,
+      );
+      _save(next);
+      _pushTimer?.cancel();
+    } catch (_) {
+      // Local appearance remains usable; next change or pull retries.
+    }
+  }
+
+  Future<void> pushToServer({Map<String, dynamic>? remote}) async {
+    final platform = _platformKey;
+    if (platform == null) return;
+    if (_pushing) {
+      _pendingPush = true;
+      return;
+    }
+    final prefs = ref.read(appPreferencesProvider);
+    final token = await prefs.readToken();
+    if (token == null || token.isEmpty) return;
+    _pushing = true;
+    try {
+      remote ??= await ref.read(apiClientProvider).getSettings();
+      final existing = (remote['settings'] as Map?) ?? const {};
+      final settings = Map<String, dynamic>.from(existing);
+      final appearances = Map<String, dynamic>.from(
+        settings['appearances'] is Map ? settings['appearances'] as Map : const {},
+      );
+      appearances[platform] = {
+        'theme_mode': _modeName(state.themeMode),
+        'color_preset': state.preset.name,
+        'page_theme_modes': {
+          for (final e in state.pageThemes.entries)
+            if (e.value != null) e.key: _modeName(e.value!),
+        },
+        'updated_at': state.updatedAt,
+      };
+      settings['appearances'] = appearances;
+      await ref.read(apiClientProvider).putSettings(
+            remote['timezone']?.toString() ?? prefs.timezone,
+            settings,
+          );
+    } catch (_) {
+      // The next change or pull retries.
+    } finally {
+      _pushing = false;
+      if (_pendingPush) {
+        _pendingPush = false;
+        unawaited(pushToServer());
+      }
+    }
   }
 }
 
-final pageThemeProvider =
-    NotifierProvider<PageThemeNotifier, Map<String, ThemeMode?>>(
-  PageThemeNotifier.new,
-  name: 'pageTheme',
+final appearanceProvider =
+    NotifierProvider<AppearanceNotifier, AppearanceState>(
+  AppearanceNotifier.new,
+  name: 'appearance',
+);
+
+final colorPresetProvider = Provider<AppColorPreset>(
+  (ref) => ref.watch(appearanceProvider).preset,
+);
+final themeModeProvider = Provider<ThemeMode>(
+  (ref) => ref.watch(appearanceProvider).themeMode,
+);
+final pageThemeProvider = Provider<Map<String, ThemeMode?>>(
+  (ref) => ref.watch(appearanceProvider).pageThemes,
 );
 
 class WallpaperState {
@@ -544,30 +697,6 @@ final timezoneProvider =
     NotifierProvider<TimezoneNotifier, String>(TimezoneNotifier.new, name: 'timezone');
 
 final clockProvider = Provider<AccountClock>((ref) => AccountClock(ref.watch(timezoneProvider)));
-
-class ThemeModeNotifier extends Notifier<ThemeMode> {
-  @override
-  ThemeMode build() {
-    final v = ref.read(appPreferencesProvider).themeMode;
-    return switch (v) {
-      'light' => ThemeMode.light,
-      'dark' => ThemeMode.dark,
-      _ => ThemeMode.system,
-    };
-  }
-
-  Future<void> setMode(ThemeMode mode) async {
-    ref.read(appPreferencesProvider).themeMode = switch (mode) {
-      ThemeMode.light => 'light',
-      ThemeMode.dark => 'dark',
-      ThemeMode.system => 'system',
-    };
-    state = mode;
-  }
-}
-
-final themeModeProvider =
-    NotifierProvider<ThemeModeNotifier, ThemeMode>(ThemeModeNotifier.new, name: 'themeMode');
 
 Stream<SyncSnapshot> _syncStream(SyncService sync) async* {
   yield sync.snapshot;

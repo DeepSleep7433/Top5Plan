@@ -43,6 +43,7 @@ class AppPreferences {
   static const _kWallpaperGlobal = 'wallpaper_global';
   static const _kWallpaperPages = 'wallpaper_pages';
   static const _kPageThemeModes = 'page_theme_modes';
+  static const _kAppearanceUpdatedAt = 'appearance_updated_at';
 
   static Future<AppPreferences> load() async {
     final prefs = await SharedPreferences.getInstance();
@@ -231,6 +232,11 @@ class AppPreferences {
     }
     _prefs.setString(_kPageThemeModes, jsonEncode(map));
   }
+
+  int get appearanceUpdatedAt => _prefs.getInt(_kAppearanceUpdatedAt) ?? 0;
+
+  set appearanceUpdatedAt(int value) =>
+      _prefs.setInt(_kAppearanceUpdatedAt, value);
   set timezone(String v) => _prefs.setString(_kTimezone, v);
 
   int get focusMinutes => _prefs.getInt(_kFocusMinutes) ?? 25;

@@ -31,6 +31,14 @@ type Settings struct {
 	WorkflowSteps       []WorkflowStep  `json:"workflow_steps,omitempty"`
 	Gamification        *Gamification   `json:"gamification,omitempty"`
 	Personalization     *Personalization `json:"personalization,omitempty"`
+	Appearances         map[string]Appearance `json:"appearances,omitempty"`
+}
+
+type Appearance struct {
+	ThemeMode      string            `json:"theme_mode"`
+	ColorPreset    string            `json:"color_preset"`
+	PageThemeModes map[string]string `json:"page_theme_modes,omitempty"`
+	UpdatedAt      int64             `json:"updated_at"`
 }
 
 type Personalization struct {
@@ -139,6 +147,41 @@ func (s *Service) Put(ctx context.Context, in Settings) (Settings, error) {
 		for _, id := range in.Personalization.TaskOrder {
 			if len(id) == 0 || len(id) > 80 {
 				return Settings{}, errors.New("personalization task id must be 1..80 characters")
+			}
+		}
+	}
+	if in.Appearances == nil {
+		current, err := s.Get(ctx)
+		if err == nil {
+			in.Appearances = current.Appearances
+		}
+	} else {
+		if len(in.Appearances) > 5 {
+			return Settings{}, errors.New("appearances must contain at most 5 platforms")
+		}
+		validModes := map[string]bool{"system": true, "light": true, "dark": true}
+		validPresets := map[string]bool{"mist": true, "sakura": true, "amber": true}
+		validPages := map[string]bool{"today": true, "tasks": true, "issues": true, "review": true, "focus": true, "settings": true}
+		for platform, appearance := range in.Appearances {
+			if platform != "windows" && platform != "android" {
+				return Settings{}, errors.New("appearance platform must be windows or android")
+			}
+			if !validModes[appearance.ThemeMode] {
+				return Settings{}, errors.New("appearance theme_mode is invalid")
+			}
+			if !validPresets[appearance.ColorPreset] {
+				return Settings{}, errors.New("appearance color_preset is invalid")
+			}
+			if appearance.UpdatedAt < 0 {
+				return Settings{}, errors.New("appearance updated_at must be non-negative")
+			}
+			if len(appearance.PageThemeModes) > len(validPages) {
+				return Settings{}, errors.New("appearance page_theme_modes is too large")
+			}
+			for page, mode := range appearance.PageThemeModes {
+				if !validPages[page] || !validModes[mode] {
+					return Settings{}, errors.New("appearance page theme mode is invalid")
+				}
 			}
 		}
 	}

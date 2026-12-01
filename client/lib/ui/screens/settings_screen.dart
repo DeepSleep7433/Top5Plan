@@ -531,7 +531,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     label: Text(preset.label),
                     selected: ref.watch(colorPresetProvider) == preset,
                     onSelected: (_) =>
-                        ref.read(colorPresetProvider.notifier).setPreset(preset),
+                        ref.read(appearanceProvider.notifier).setPreset(preset),
                   ),
               ],
             ),
@@ -546,7 +546,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 DropdownMenuItem(value: ThemeMode.dark, child: Text('深色')),
               ],
               onChanged: (v) =>
-                  ref.read(themeModeProvider.notifier).setMode(v ?? ThemeMode.system),
+                  ref.read(appearanceProvider.notifier).setThemeMode(v ?? ThemeMode.system),
             ),
             const SizedBox(height: 10),
             const Text('每页夜间主题',
@@ -576,7 +576,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         DropdownMenuItem(value: 'dark', child: Text('深色')),
                       ],
                       onChanged: (v) => ref
-                          .read(pageThemeProvider.notifier)
+                          .read(appearanceProvider.notifier)
                           .setPage(page.$1, v ?? 'inherit'),
                     ),
                   ],

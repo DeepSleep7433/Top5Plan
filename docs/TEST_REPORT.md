@@ -130,6 +130,20 @@ flutter test test/real_server_sync_test.dart
 | 后台同步系统调度 | 代码交付 | WorkManager 周期任务；未声称真机准点 |
 | APK 安装、启动、升级保留数据 | 未执行 | 无设备 |
 
+## 7.12 v1.12.0 外观同步与搜索框收紧（2026-12-01）
+
+| 项目 | 结果 | 说明 |
+| --- | --- | --- |
+| 搜索框尺寸 | 通过（编译） | 210×34，紧凑图标/字号 |
+| 平台隔离外观同步 | 通过（服务端往返） | appearances.windows / appearances.android |
+| 主题/颜色/每页模式同步 | 通过 | account_settings 持久化 |
+| 冲突策略 | 通过 | last-write-wins |
+| Windows 标题栏 | 通过 | 跟随全局主题 |
+| Flutter 回归 | 通过 | 40 项测试 |
+| Go | 通过 | `go test ./...`、`go vet ./...` |
+| Windows 安装 | 通过 | `1.12.0+14` 覆盖安装并启动 |
+| Android 构建 | 通过 | `1.12.0` versionCode 14，v2 签名 |
+
 ## 7.11 v1.11.0 夜间模式与每页主题（2026-12-01）
 
 | 项目 | 结果 | 说明 |

@@ -192,6 +192,14 @@ func TestSettingsWorkflowStepsRoundTrip(t *testing.T) {
 				"task_order": []string{"task-a", "task-b"},
 				"updated_at": 1700000000001,
 			},
+			"appearances": map[string]any{
+				"windows": map[string]any{
+					"theme_mode":       "dark",
+					"color_preset":      "mist",
+					"page_theme_modes":  map[string]string{"review": "dark"},
+					"updated_at":        1700000000002,
+				},
+			},
 		},
 	}
 	resp, body := request(t, ts, token, "PUT", "/api/v1/settings", payload)
@@ -224,5 +232,10 @@ func TestSettingsWorkflowStepsRoundTrip(t *testing.T) {
 	}
 	if len(personalization["task_order"].([]any)) != 2 {
 		t.Fatalf("task order = %+v", personalization["task_order"])
+	}
+	appearances := settings["appearances"].(map[string]any)
+	windowsAppearance := appearances["windows"].(map[string]any)
+	if windowsAppearance["theme_mode"] != "dark" {
+		t.Fatalf("appearance = %+v", windowsAppearance)
 	}
 }
