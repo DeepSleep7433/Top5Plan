@@ -10,7 +10,7 @@
 - Android 接入 unbundled ML Kit（中文）并保留 HTTPS sidecar 回退；APK 约 74.2 MiB。
 - 日历月/周视图任务卡片可拖到日期格改期。
 - Windows `1.9.0+11` 覆盖安装并启动，Private Bytes 约 155 MiB。
-- Flutter 38 项测试、Go 测试和 vet 通过。
+- Flutter 38 项测试、Go 测试和 vet 通过；Windows OCR/截图裁剪冒烟通过。
 
 ## v1.8.0 跨筛选排序、OCR 图片流程与签名（2026-12-01 实测）
 

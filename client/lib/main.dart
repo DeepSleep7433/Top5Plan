@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
@@ -22,6 +23,12 @@ import 'ui/theme/app_theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  if (Platform.isWindows &&
+      (Platform.environment['T5_OCR_SMOKE'] == '1' ||
+          Platform.executableArguments.contains('--ocr-smoke'))) {
+    await _runWindowsCaptureSmoke();
+    return;
+  }
   tzdata.initializeTimeZones();
   final prefs = await AppPreferences.load();
   try {
@@ -69,6 +76,45 @@ Future<void> main() async {
   );
   if (Platform.isAndroid && token != null && token.isNotEmpty) {
     unawaited(registerPeriodicBackgroundSync().catchError((_) {}));
+  }
+}
+
+Future<void> _runWindowsCaptureSmoke() async {
+  const channel = MethodChannel('com.t5plan.app/capture');
+  final outDir = Directory(
+      '${Directory.systemTemp.path}${Platform.pathSeparator}t5-ocr-smoke');
+  await outDir.create(recursive: true);
+  final out = File('${outDir.path}${Platform.pathSeparator}capture-result.txt');
+  try {
+    final screen = await channel.invokeMethod<String>('captureScreen');
+    if (screen == null || screen.isEmpty) {
+      throw StateError('captureScreen returned empty');
+    }
+    final cropped = await channel.invokeMethod<String>('cropImage', {
+      'path': screen,
+      'x': 0,
+      'y': 0,
+      'width': 320,
+      'height': 200,
+    });
+    if (cropped == null || cropped.isEmpty) {
+      throw StateError('cropImage returned empty');
+    }
+    final screenFile = File(screen);
+    final croppedFile = File(cropped);
+    if (!screenFile.existsSync() || !croppedFile.existsSync()) {
+      throw StateError('capture files missing');
+    }
+    await out.writeAsString(
+      'screen=${screenFile.path}\n'
+      'screen_bytes=${screenFile.lengthSync()}\n'
+      'cropped=${croppedFile.path}\n'
+      'cropped_bytes=${croppedFile.lengthSync()}\n',
+    );
+    exit(0);
+  } catch (e) {
+    await out.writeAsString('error=$e\n');
+    exit(2);
   }
 }
 

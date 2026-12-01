@@ -30,7 +30,7 @@
 - 设置页新增 OCR 上传框，支持拖入图片、选择图片、区域截屏。
 - 新增 OCR 上传框 widget 测试。
 - 新增截图区域坐标映射测试。
-- 新增 Windows OCR 冒烟脚本并通过。
+- 新增 Windows OCR 冒烟脚本和原生截图/裁剪冒烟脚本，均通过。
 - 测试数量：38 项通过。
 
 ### 4. Android OCR
@@ -69,11 +69,12 @@ Android APK：约 74.2 MiB
 - Windows 安装包 signtool 自签名校验通过
 - Android `1.9.0` versionCode 11，v2 签名通过
 - `tools/windows-ocr-smoke.ps1`：OK
+- `tools/windows-capture-smoke.ps1`：OK
 
 ## 已知边界
 
 - Android ML Kit 首次使用需要 Play Services 下载模型；真机识别未验证。
 - Android 应用内更新真实覆盖安装未验证。
-- Windows 区域截图选择流程未做自动化 UI 测试。
+- Windows 区域截图的原生捕获/裁剪已做冒烟测试；完整 UI 手势流程仍未自动化。
 - 重复任务单次例外、Android 桌面小组件仍未完成。
 - Windows 自签名证书不是受信任 CA。

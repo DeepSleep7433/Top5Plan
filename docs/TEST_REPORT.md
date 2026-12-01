@@ -140,6 +140,7 @@ flutter test test/real_server_sync_test.dart
 | OCR 上传框 | 通过 | widget 测试点击选择/截屏 |
 | 截图坐标映射 | 通过 | 单元测试 |
 | Windows OCR 冒烟 | 通过 | `T5 OCR SMOKE 12345` |
+| Windows 截图/裁剪冒烟 | 通过 | 原生 captureScreen + cropImage 输出非空 PNG |
 | Android ML Kit | 通过（构建） | unbundled 中文模型 + sidecar 回退 |
 | 日历拖拽改期 | 通过（编译） | 月/周任务卡片可拖到日期格 |
 | Flutter 回归 | 通过 | 38 项测试 |

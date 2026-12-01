@@ -28,7 +28,7 @@
     "client_endpoint": "/t5/api/v1/app-updates/latest",
     "windows_download": "https://hmsmiyu.com/t5/dl/1.9.0/t5-setup-1.9.0-x64.exe",
     "android_download": "https://hmsmiyu.com/t5/dl/1.9.0/t5-plan-android-release-test.apk",
-    "windows_sha256": "6e71b99a4fc2bf1f7ff7d33024c5ef8c2b7e7381a988e09ec23d3a05b6d95206",
+    "windows_sha256": "d48d49bfab6d798cc29ec3668a1a340cd5dec4a01ae70901d973b95337ad8061",
     "android_sha256": "a5878af693d0b417084a4ec4da7aa2ffad562b902d688070c08a52e632793745",
     "client_check": "manual + startup/resume + every 6 hours",
     "auto_install": false,
@@ -49,12 +49,13 @@
     "Windows private bytes ~155 MiB after settling",
     "Windows installer signtool verify passed (self-signed)",
     "Android APK v2 signature and versionCode 11",
-    "tools/windows-ocr-smoke.ps1: OK"
+    "tools/windows-ocr-smoke.ps1: OK",
+    "tools/windows-capture-smoke.ps1: OK"
   ],
   "known_blockers": [
     "Android ML Kit model download and real-device recognition not validated",
     "Android in-app update real-device overwrite not executed",
-    "Windows region screenshot UI automation not executed",
+    "Windows region screenshot UI automation not executed; native capture/crop smoke passed",
     "recurring task single-occurrence exception model not complete",
     "Android home widget not delivered",
     "free trusted Windows code signing certificate unavailable"
