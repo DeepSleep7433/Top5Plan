@@ -23,6 +23,7 @@ class IssuesScreen extends ConsumerStatefulWidget {
 class _IssuesScreenState extends ConsumerState<IssuesScreen> {
   final _quick = TextEditingController();
   final _search = TextEditingController();
+  Timer? _searchDebounce;
   int? _status;
   String _query = '';
   Set<String> _selected = {};
@@ -30,6 +31,7 @@ class _IssuesScreenState extends ConsumerState<IssuesScreen> {
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _quick.dispose();
     _search.dispose();
     super.dispose();
@@ -37,192 +39,233 @@ class _IssuesScreenState extends ConsumerState<IssuesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final stream = ref.watch(taskRepositoryProvider).watchIssues(
-          status: _status == null ? null : IssueStatus.fromValue(_status!),
-        );
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(24, 18, 24, 8),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('问题箱', style: Theme.of(context).textTheme.headlineMedium),
-                        const SizedBox(height: 3),
-                        Text('遇到问题先记下，在固定时间集中处理；不必立刻调用 AI',
+    final palette = context.palette;
+    final issuesAsync = ref.watch(issuesProvider(_status));
+    return PageMaxWidth(
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 18, 24, 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('问题箱',
+                              style: Theme.of(context).textTheme.headlineMedium),
+                          const SizedBox(height: 3),
+                          Text(
+                            '遇到问题先记下，在固定时间集中处理；不必立刻调用 AI',
                             style: Theme.of(context)
                                 .textTheme
                                 .bodySmall
-                                ?.copyWith(color: AppColors.muted)),
-                      ],
-                    ),
-                  ),
-                  const SyncStatusChip(),
-                  const SizedBox(width: 12),
-                  OutlinedButton.icon(
-                    onPressed: () => _editIssue(null),
-                    icon: const Icon(Icons.add, size: 18),
-                    label: const Text('新建问题'),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Container(
-                padding: const EdgeInsets.fromLTRB(14, 4, 8, 4),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.surface,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
-                ),
-                child: Row(
-                  children: [
-                    Icon(Icons.help_outline, size: 19, color: AppColors.blue),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: TextField(
-                        controller: _quick,
-                        onSubmitted: (_) => _quickAdd(),
-                        decoration: const InputDecoration(
-                          hintText: '随手记下一个问题，只需标题也能保存',
-                          filled: false,
-                          border: InputBorder.none,
-                          enabledBorder: InputBorder.none,
-                          focusedBorder: InputBorder.none,
-                        ),
+                                ?.copyWith(color: palette.muted),
+                          ),
+                        ],
                       ),
                     ),
-                    FilledButton(onPressed: _quickAdd, child: const Text('保存')),
+                    const SyncStatusChip(),
+                    const SizedBox(width: 12),
+                    OutlinedButton.icon(
+                      onPressed: () => _editIssue(null),
+                      icon: const Icon(Icons.add, size: 18),
+                      label: const Text('新建问题'),
+                    ),
                   ],
                 ),
-              ),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  ChoiceChip(
-                    label: const Text('全部'),
-                    selected: _status == null,
-                    onSelected: (_) => setState(() => _status = null),
-                  ),
-                  for (final s in IssueStatus.values)
-                    ChoiceChip(
-                      label: Text(s.label),
-                      selected: _status == s.value,
-                      onSelected: (_) => setState(() => _status = s.value),
-                    ),
-                  const SizedBox(width: 8),
-                  SizedBox(
-                    width: 210,
-                    child: TextField(
-                      controller: _search,
-                      onChanged: (v) => setState(() => _query = v.trim()),
-                      decoration: const InputDecoration(
-                        hintText: '搜索问题',
-                        prefixIcon: Icon(Icons.search, size: 17),
-                      ),
-                    ),
-                  ),
-                  if (_selecting)
-                    TextButton(
-                      onPressed: () => setState(() {
-                        _selecting = false;
-                        _selected.clear();
-                      }),
-                      child: const Text('取消批量'),
-                    )
-                  else
-                    TextButton.icon(
-                      onPressed: () => setState(() => _selecting = true),
-                      icon: const Icon(Icons.checklist, size: 16),
-                      label: const Text('批量处理'),
-                    ),
-                ],
-              ),
-              if (_selecting)
+                const SizedBox(height: 12),
                 Container(
-                  margin: const EdgeInsets.only(top: 9),
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  padding: const EdgeInsets.fromLTRB(14, 4, 8, 4),
                   decoration: BoxDecoration(
-                    color: AppColors.soft(context),
-                    borderRadius: BorderRadius.circular(10),
+                    color: Theme.of(context).colorScheme.surface,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: Theme.of(context).colorScheme.outlineVariant,
+                    ),
                   ),
                   child: Row(
                     children: [
-                      Text('已选 ${_selected.length} 个问题',
-                          style: TextStyle(color: AppColors.blue, fontSize: 12.5)),
-                      const Spacer(),
-                      TextButton.icon(
-                        onPressed: _selected.isEmpty ? null : _openAssist,
-                        icon: const Icon(Icons.auto_awesome, size: 16),
-                        label: const Text('生成集中提问'),
+                      Icon(Icons.help_outline, size: 19, color: palette.primary),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: TextField(
+                          controller: _quick,
+                          onSubmitted: (_) => _quickAdd(),
+                          decoration: const InputDecoration(
+                            hintText: '随手记下一个问题，只需标题也能保存',
+                            filled: false,
+                            border: InputBorder.none,
+                            enabledBorder: InputBorder.none,
+                            focusedBorder: InputBorder.none,
+                          ),
+                        ),
                       ),
-                      TextButton.icon(
-                        onPressed: _selected.isEmpty ? null : _batchResolve,
-                        icon: const Icon(Icons.check, size: 16),
-                        label: const Text('标记已解决'),
-                      ),
+                      FilledButton(onPressed: _quickAdd, child: const Text('保存')),
                     ],
                   ),
                 ),
-            ],
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    ChoiceChip(
+                      label: const Text('全部'),
+                      selected: _status == null,
+                      onSelected: (_) => setState(() => _status = null),
+                    ),
+                    for (final s in IssueStatus.values)
+                      ChoiceChip(
+                        label: Text(s.label),
+                        selected: _status == s.value,
+                        onSelected: (_) => setState(() => _status = s.value),
+                      ),
+                    const SizedBox(width: 8),
+                    SizedBox(
+                      width: 210,
+                      child: ValueListenableBuilder<TextEditingValue>(
+                        valueListenable: _search,
+                        builder: (context, value, _) => TextField(
+                          controller: _search,
+                          onChanged: (v) {
+                            _searchDebounce?.cancel();
+                            _searchDebounce = Timer(
+                              const Duration(milliseconds: 220),
+                              () {
+                                if (mounted) {
+                                  setState(() => _query = v.trim().toLowerCase());
+                                }
+                              },
+                            );
+                          },
+                          decoration: InputDecoration(
+                            hintText: '搜索问题',
+                            prefixIcon: const Icon(Icons.search, size: 17),
+                            suffixIcon: value.text.isEmpty
+                                ? null
+                                : IconButton(
+                                    onPressed: () {
+                                      _searchDebounce?.cancel();
+                                      _search.clear();
+                                      setState(() => _query = '');
+                                    },
+                                    icon: const Icon(Icons.close, size: 15),
+                                    tooltip: '清空',
+                                  ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    if (_selecting)
+                      TextButton(
+                        onPressed: () => setState(() {
+                          _selecting = false;
+                          _selected.clear();
+                        }),
+                        child: const Text('取消批量'),
+                      )
+                    else
+                      TextButton.icon(
+                        onPressed: () => setState(() => _selecting = true),
+                        icon: const Icon(Icons.checklist, size: 16),
+                        label: const Text('批量处理'),
+                      ),
+                  ],
+                ),
+                if (_selecting)
+                  Container(
+                    margin: const EdgeInsets.only(top: 9),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: palette.primarySoft,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Row(
+                      children: [
+                        Text(
+                          '已选 ${_selected.length} 个问题',
+                          style: TextStyle(color: palette.onPrimarySoft, fontSize: 12.5),
+                        ),
+                        const Spacer(),
+                        TextButton.icon(
+                          onPressed: _selected.isEmpty ? null : _openAssist,
+                          icon: const Icon(Icons.auto_awesome, size: 16),
+                          label: const Text('生成集中提问'),
+                        ),
+                        TextButton.icon(
+                          onPressed: _selected.isEmpty ? null : _batchResolve,
+                          icon: const Icon(Icons.check, size: 16),
+                          label: const Text('标记已解决'),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
           ),
-        ),
-        Expanded(
-          child: StreamBuilder<List<Issue>>(
-            stream: stream,
-            builder: (context, snapshot) {
-              var issues = snapshot.data ?? [];
-              if (_query.isNotEmpty) {
-                issues = issues
-                    .where((i) =>
-                        i.title.contains(_query) ||
-                        i.context.contains(_query) ||
-                        i.initialJudgment.contains(_query))
-                    .toList();
-              }
-              if (issues.isEmpty) {
-                return const EmptyState(
-                  icon: Icons.inbox_outlined,
-                  title: '问题箱是空的',
-                  message: '把还没想清楚的问题先记下来，之后再集中处理',
-                );
-              }
-              return ListView.builder(
-                padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-                itemCount: issues.length,
-                itemBuilder: (context, index) {
-                  final issue = issues[index];
-                  return _IssueRow(
-                    issue: issue,
-                    selected: _selected.contains(issue.id),
-                    selecting: _selecting,
-                    onSelect: () => setState(() {
-                      if (!_selected.add(issue.id)) _selected.remove(issue.id);
-                    }),
-                    onOpen: () => _editIssue(issue),
-                    onAssist: () {
-                      setState(() => _selected = {issue.id});
-                      _openAssist();
-                    },
-                    onConvertTask: () => _convertToTask(issue),
-                    onConvertDecision: () => _convertToDecision(issue),
-                    onArchive: () => _archiveIssue(issue),
-                    onKeepOpen: () => _keepIssueOpen(issue),
+          Expanded(
+            child: issuesAsync.when(
+              loading: () =>
+                  const Center(child: CircularProgressIndicator(strokeWidth: 2)),
+              error: (e, _) => EmptyState(
+                icon: Icons.error_outline,
+                title: '加载失败',
+                message: e.toString(),
+              ),
+              data: (rawIssues) {
+                var issues = rawIssues;
+                if (_query.isNotEmpty) {
+                  issues = issues
+                      .where((i) =>
+                          i.title.toLowerCase().contains(_query) ||
+                          i.context.toLowerCase().contains(_query) ||
+                          i.initialJudgment.toLowerCase().contains(_query))
+                      .toList();
+                }
+                if (issues.isEmpty) {
+                  return EmptyState(
+                    icon: Icons.inbox_outlined,
+                    title: _query.isEmpty ? '问题箱是空的' : '没有匹配的问题',
+                    message: _query.isEmpty
+                        ? '把还没想清楚的问题先记下来，之后再集中处理'
+                        : '尝试调整关键词或切换状态筛选',
                   );
-                },
-              );
-            },
+                }
+                return ListView.builder(
+                  padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+                  itemCount: issues.length,
+                  itemBuilder: (context, index) {
+                    final issue = issues[index];
+                    return _IssueRow(
+                      key: ValueKey(issue.id),
+                      issue: issue,
+                      selected: _selected.contains(issue.id),
+                      selecting: _selecting,
+                      onSelect: () => setState(() {
+                        if (!_selected.add(issue.id)) _selected.remove(issue.id);
+                      }),
+                      onOpen: () => _editIssue(issue),
+                      onAssist: () {
+                        setState(() => _selected = {issue.id});
+                        _openAssist();
+                      },
+                      onConvertTask: () => _convertToTask(issue),
+                      onConvertDecision: () => _convertToDecision(issue),
+                      onArchive: () => _archiveIssue(issue),
+                      onKeepOpen: () => _keepIssueOpen(issue),
+                    );
+                  },
+                );
+              },
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -237,87 +280,97 @@ class _IssuesScreenState extends ConsumerState<IssuesScreen> {
     final contextText = TextEditingController(text: issue?.context ?? '');
     final judgment = TextEditingController(text: issue?.initialJudgment ?? '');
     var status = IssueStatus.fromValue(issue?.status ?? 0);
-    final saved = await showDialog<bool>(
-      context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setLocal) => AlertDialog(
-          title: Text(issue == null ? '记录问题' : '问题详情'),
-          content: SizedBox(
-            width: 520,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  TextField(
-                    controller: title,
-                    autofocus: issue == null,
-                    decoration: const InputDecoration(labelText: '问题标题'),
-                  ),
-                  const SizedBox(height: 9),
-                  TextField(
-                    controller: contextText,
-                    minLines: 2,
-                    maxLines: 5,
-                    decoration: const InputDecoration(labelText: '补充背景'),
-                  ),
-                  const SizedBox(height: 9),
-                  TextField(
-                    controller: judgment,
-                    minLines: 2,
-                    maxLines: 5,
-                    decoration: const InputDecoration(
-                      labelText: '我的初步判断',
-                      hintText: '先写自己的判断；允许跳过',
+    try {
+      await showDialog<bool>(
+        context: context,
+        builder: (context) => StatefulBuilder(
+          builder: (context, setLocal) => AlertDialog(
+            title: Text(issue == null ? '记录问题' : '问题详情'),
+            content: SizedBox(
+              width: 520,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextField(
+                      controller: title,
+                      autofocus: issue == null,
+                      decoration: const InputDecoration(labelText: '问题标题'),
                     ),
-                  ),
-                  const SizedBox(height: 9),
-                  DropdownButtonFormField<IssueStatus>(
-                    initialValue: status,
-                    decoration: const InputDecoration(labelText: '状态'),
-                    items: [
-                      for (final s in IssueStatus.values)
-                        DropdownMenuItem(value: s, child: Text(s.label)),
-                    ],
-                    onChanged: (v) => setLocal(() => status = v ?? IssueStatus.thinking),
-                  ),
-                ],
+                    const SizedBox(height: 9),
+                    TextField(
+                      controller: contextText,
+                      minLines: 2,
+                      maxLines: 5,
+                      decoration: const InputDecoration(labelText: '补充背景'),
+                    ),
+                    const SizedBox(height: 9),
+                    TextField(
+                      controller: judgment,
+                      minLines: 2,
+                      maxLines: 5,
+                      decoration: const InputDecoration(
+                        labelText: '我的初步判断',
+                        hintText: '先写自己的判断；允许跳过',
+                      ),
+                    ),
+                    const SizedBox(height: 9),
+                    DropdownButtonFormField<IssueStatus>(
+                      initialValue: status,
+                      decoration: const InputDecoration(labelText: '状态'),
+                      items: [
+                        for (final s in IssueStatus.values)
+                          DropdownMenuItem(value: s, child: Text(s.label)),
+                      ],
+                      onChanged: (v) =>
+                          setLocal(() => status = v ?? IssueStatus.thinking),
+                    ),
+                  ],
+                ),
               ),
             ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('取消'),
+              ),
+              FilledButton(
+                onPressed: () async {
+                  if (title.text.trim().isEmpty) return;
+                  if (issue == null) {
+                    await ref.read(taskRepositoryProvider).createIssue(
+                          title: title.text,
+                          context: contextText.text,
+                          initialJudgment: judgment.text,
+                          status: status,
+                        );
+                  } else {
+                    await ref.read(taskRepositoryProvider).updateIssue(
+                          issue.copyWith(
+                            title: title.text.trim(),
+                            context: contextText.text,
+                            initialJudgment: judgment.text,
+                            status: status.value,
+                            resolvedAt: Value(
+                              status == IssueStatus.resolved
+                                  ? (issue.resolvedAt ?? DateTime.now().toUtc())
+                                  : null,
+                            ),
+                          ),
+                        );
+                  }
+                  if (context.mounted) Navigator.pop(context, true);
+                },
+                child: const Text('保存'),
+              ),
+            ],
           ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('取消')),
-            FilledButton(
-              onPressed: () async {
-                if (title.text.trim().isEmpty) return;
-                if (issue == null) {
-                  await ref.read(taskRepositoryProvider).createIssue(
-                        title: title.text,
-                        context: contextText.text,
-                        initialJudgment: judgment.text,
-                        status: status,
-                      );
-                } else {
-                  await ref.read(taskRepositoryProvider).updateIssue(issue.copyWith(
-                    title: title.text.trim(),
-                    context: contextText.text,
-                    initialJudgment: judgment.text,
-                    status: status.value,
-                    resolvedAt: Value(status == IssueStatus.resolved ? (issue.resolvedAt ?? DateTime.now().toUtc()) : null),
-                  ));
-                }
-                if (context.mounted) Navigator.pop(context, true);
-              },
-              child: const Text('保存'),
-            ),
-          ],
         ),
-      ),
-    );
-    title.dispose();
-    contextText.dispose();
-    judgment.dispose();
-    if (saved == true) {
-      // The underlying watch stream refreshes automatically.
+      );
+    } finally {
+      title.dispose();
+      contextText.dispose();
+      judgment.dispose();
     }
   }
 
@@ -326,7 +379,10 @@ class _IssuesScreenState extends ConsumerState<IssuesScreen> {
         .read(gamificationProvider.notifier)
         .record(GamificationEventType.issueTriaged);
     if (unlocked != null && mounted) {
-      await showTopNotice(context, '成就解锁：${unlocked.title}  +${unlocked.bonusPoints} 积分');
+      await showTopNotice(
+        context,
+        '成就解锁：${unlocked.title}  +${unlocked.bonusPoints} 积分',
+      );
     }
   }
 
@@ -338,7 +394,9 @@ class _IssuesScreenState extends ConsumerState<IssuesScreen> {
           title: issue.title,
           notes: notes,
         );
-    await ref.read(taskRepositoryProvider).setIssueStatus(issue.id, IssueStatus.resolved);
+    await ref
+        .read(taskRepositoryProvider)
+        .setIssueStatus(issue.id, IssueStatus.resolved);
     await _awardIssueTriage();
     if (mounted) await showNotice(context, '已转为待办，并标记问题已解决');
   }
@@ -347,8 +405,11 @@ class _IssuesScreenState extends ConsumerState<IssuesScreen> {
     final repo = ref.read(taskRepositoryProvider);
     final date = ref.read(todayProvider);
     final decisions = await repo.watchDecisions(date).first;
-    final used = decisions.map((d) => d.slot).toSet();
-    int slot = 0;
+    final used = decisions
+        .where((d) => d.decisionText.trim().isNotEmpty)
+        .map((d) => d.slot)
+        .toSet();
+    var slot = 0;
     for (var candidate = 1; candidate <= 3; candidate++) {
       if (!used.contains(candidate)) {
         slot = candidate;
@@ -375,19 +436,25 @@ class _IssuesScreenState extends ConsumerState<IssuesScreen> {
   }
 
   Future<void> _archiveIssue(Issue issue) async {
-    await ref.read(taskRepositoryProvider).setIssueStatus(issue.id, IssueStatus.archived);
+    await ref
+        .read(taskRepositoryProvider)
+        .setIssueStatus(issue.id, IssueStatus.archived);
     await _awardIssueTriage();
     if (mounted) await showNotice(context, '问题已归档');
   }
 
   Future<void> _keepIssueOpen(Issue issue) async {
-    await ref.read(taskRepositoryProvider).setIssueStatus(issue.id, IssueStatus.thinking);
+    await ref
+        .read(taskRepositoryProvider)
+        .setIssueStatus(issue.id, IssueStatus.thinking);
     if (mounted) await showNotice(context, '已保留为未解决问题');
   }
 
   Future<void> _batchResolve() async {
     for (final id in _selected.toList()) {
-      await ref.read(taskRepositoryProvider).setIssueStatus(id, IssueStatus.resolved);
+      await ref
+          .read(taskRepositoryProvider)
+          .setIssueStatus(id, IssueStatus.resolved);
     }
     setState(() => _selected.clear());
   }
@@ -408,6 +475,7 @@ class _IssuesScreenState extends ConsumerState<IssuesScreen> {
 
 class _IssueRow extends StatelessWidget {
   const _IssueRow({
+    super.key,
     required this.issue,
     required this.selected,
     required this.selecting,
@@ -432,16 +500,17 @@ class _IssueRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     final status = IssueStatus.fromValue(issue.status);
     final color = switch (status) {
-      IssueStatus.thinking => AppColors.warning,
-      IssueStatus.queued => AppColors.blue,
-      IssueStatus.resolved => AppColors.success,
-      IssueStatus.archived => AppColors.muted,
+      IssueStatus.thinking => palette.warningFg,
+      IssueStatus.queued => palette.primary,
+      IssueStatus.resolved => palette.successFg,
+      IssueStatus.archived => palette.muted,
     };
     return Card(
       margin: const EdgeInsets.only(bottom: 6),
-      color: selected ? AppColors.soft(context).withValues(alpha: 0.5) : null,
+      color: selected ? palette.primarySoft.withValues(alpha: 0.5) : null,
       child: InkWell(
         onTap: selecting ? onSelect : onOpen,
         borderRadius: BorderRadius.circular(12),
@@ -462,15 +531,19 @@ class _IssueRow extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(issue.title,
-                        style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500)),
+                    Text(
+                      issue.title,
+                      style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500),
+                    ),
                     if (issue.initialJudgment.isNotEmpty)
                       Padding(
                         padding: const EdgeInsets.only(top: 3),
-                        child: Text('我的判断：${issue.initialJudgment}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 11, color: AppColors.muted)),
+                        child: Text(
+                          '我的判断：${issue.initialJudgment}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 11, color: palette.muted),
+                        ),
                       ),
                   ],
                 ),
@@ -488,16 +561,12 @@ class _IssueRow extends StatelessWidget {
                   switch (value) {
                     case 'task':
                       onConvertTask();
-                      break;
                     case 'decision':
                       onConvertDecision();
-                      break;
                     case 'archive':
                       onArchive();
-                      break;
                     case 'open':
                       onKeepOpen();
-                      break;
                   }
                 },
                 itemBuilder: (context) => const [
@@ -531,10 +600,13 @@ class _AIAssistDialogState extends ConsumerState<AIAssistDialog> {
   String? _error;
   bool _previewing = false;
   bool _submitting = false;
-  bool _savingJudgment = false;
+  Timer? _pollTimer;
+  int _pollAttempts = 0;
+  int _consecutiveErrors = 0;
 
   @override
   void dispose() {
+    _pollTimer?.cancel();
     _instruction.dispose();
     _judgment.dispose();
     super.dispose();
@@ -546,6 +618,7 @@ class _AIAssistDialogState extends ConsumerState<AIAssistDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     final status = _job?['status']?.toString();
     final result = _job?['result_text']?.toString() ?? '';
     return Dialog(
@@ -558,22 +631,28 @@ class _AIAssistDialogState extends ConsumerState<AIAssistDialog> {
               padding: const EdgeInsets.fromLTRB(20, 16, 12, 10),
               child: Row(
                 children: [
-                  Icon(Icons.auto_awesome, size: 20, color: AppColors.blue),
+                  Icon(Icons.auto_awesome, size: 20, color: palette.primary),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('集中处理问题', style: Theme.of(context).textTheme.titleLarge),
-                        Text('先看自己的判断，再决定是否发送给 AI',
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodySmall
-                                ?.copyWith(color: AppColors.muted)),
+                        Text('集中处理问题',
+                            style: Theme.of(context).textTheme.titleLarge),
+                        Text(
+                          '先看自己的判断，再决定是否发送给 AI',
+                          style: Theme.of(context)
+                              .textTheme
+                              .bodySmall
+                              ?.copyWith(color: palette.muted),
+                        ),
                       ],
                     ),
                   ),
-                  IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close, size: 19)),
+                  IconButton(
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.close, size: 19),
+                  ),
                 ],
               ),
             ),
@@ -597,10 +676,18 @@ class _AIAssistDialogState extends ConsumerState<AIAssistDialog> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(i.title, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5)),
+                            Text(
+                              i.title,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                                fontSize: 12.5,
+                              ),
+                            ),
                             if (i.initialJudgment.isNotEmpty)
-                              Text('我的初步判断：${i.initialJudgment}',
-                                  style: const TextStyle(fontSize: 11, color: AppColors.muted)),
+                              Text(
+                                '我的初步判断：${i.initialJudgment}',
+                                style: TextStyle(fontSize: 11, color: palette.muted),
+                              ),
                           ],
                         ),
                       ),
@@ -639,14 +726,20 @@ class _AIAssistDialogState extends ConsumerState<AIAssistDialog> {
                               ? null
                               : () async {
                                   await Clipboard.setData(
-                                      ClipboardData(text: _preview!['prompt']?.toString() ?? ''));
-                                  if (context.mounted) await showNotice(context, '提问文本已复制');
+                                    ClipboardData(
+                                      text: _preview!['prompt']?.toString() ?? '',
+                                    ),
+                                  );
+                                  if (context.mounted) {
+                                    await showNotice(context, '提问文本已复制');
+                                  }
                                 },
                           icon: const Icon(Icons.copy, size: 17),
                           label: const Text('复制到外部 AI'),
                         ),
                         FilledButton.icon(
-                          onPressed: _submitting || _preview == null ? null : _submit,
+                          onPressed:
+                              _submitting || _preview == null ? null : _submit,
                           icon: const Icon(Icons.send_outlined, size: 17),
                           label: const Text('在应用内调用 AI'),
                         ),
@@ -658,8 +751,13 @@ class _AIAssistDialogState extends ConsumerState<AIAssistDialog> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('预览 · ${_preview!['source_count']} 条来源 · ${_preview!['prompt_chars']} 字符',
-                                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                            Text(
+                              '预览 · ${_preview!['source_count']} 条来源 · ${_preview!['prompt_chars']} 字符',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
                             const SizedBox(height: 7),
                             ConstrainedBox(
                               constraints: const BoxConstraints(maxHeight: 220),
@@ -678,7 +776,9 @@ class _AIAssistDialogState extends ConsumerState<AIAssistDialog> {
                       const SizedBox(height: 12),
                       _JobStatus(
                         job: _job!,
-                        onRefresh: status == 'queued' || status == 'running' ? _pollOnce : null,
+                        onRefresh: status == 'queued' || status == 'running'
+                            ? _pollOnce
+                            : null,
                       ),
                       if (status == 'completed' && result.isNotEmpty) ...[
                         const SizedBox(height: 10),
@@ -689,10 +789,18 @@ class _AIAssistDialogState extends ConsumerState<AIAssistDialog> {
                               Row(
                                 children: [
                                   const Expanded(
-                                    child: SectionTitle('AI 结果', subtitle: '结果不会自动修改任何记录'),
+                                    child: SectionTitle(
+                                      'AI 结果',
+                                      subtitle: '结果不会自动修改任何记录',
+                                    ),
                                   ),
-                                  Text('${_job!['model'] ?? ''}',
-                                      style: const TextStyle(fontSize: 10.5, color: AppColors.muted)),
+                                  Text(
+                                    '${_job!['model'] ?? ''}',
+                                    style: TextStyle(
+                                      fontSize: 10.5,
+                                      color: palette.muted,
+                                    ),
+                                  ),
                                 ],
                               ),
                               const SizedBox(height: 8),
@@ -700,6 +808,7 @@ class _AIAssistDialogState extends ConsumerState<AIAssistDialog> {
                               const Divider(height: 24),
                               Wrap(
                                 spacing: 8,
+                                runSpacing: 8,
                                 children: [
                                   FilledButton.icon(
                                     onPressed: () => _adoptTask(result),
@@ -723,10 +832,13 @@ class _AIAssistDialogState extends ConsumerState<AIAssistDialog> {
                       Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: AppColors.danger.withValues(alpha: 0.08),
+                          color: palette.dangerBg,
                           borderRadius: BorderRadius.circular(9),
                         ),
-                        child: Text(_error!, style: const TextStyle(color: AppColors.danger, fontSize: 12)),
+                        child: Text(
+                          _error!,
+                          style: TextStyle(color: palette.dangerFg, fontSize: 12),
+                        ),
                       ),
                     ],
                   ],
@@ -741,12 +853,10 @@ class _AIAssistDialogState extends ConsumerState<AIAssistDialog> {
 
   Future<void> _saveJudgmentIfAny() async {
     if (_judgment.text.trim().isEmpty || widget.issues.isEmpty) return;
-    _savingJudgment = true;
     final first = widget.issues.first;
     await ref.read(taskRepositoryProvider).updateIssue(
           first.copyWith(initialJudgment: _judgment.text.trim()),
         );
-    _savingJudgment = false;
   }
 
   Future<void> _loadPreview() async {
@@ -786,7 +896,7 @@ class _AIAssistDialogState extends ConsumerState<AIAssistDialog> {
       );
       if (!mounted) return;
       setState(() => _job = job);
-      _pollJob(job['id'].toString());
+      _startPolling(job['id'].toString());
     } on ApiException catch (e) {
       if (mounted) {
         setState(() => _error = switch (e.code) {
@@ -803,22 +913,42 @@ class _AIAssistDialogState extends ConsumerState<AIAssistDialog> {
     }
   }
 
-  Future<void> _pollJob(String id) async {
-    for (var i = 0; i < 90; i++) {
-      await Future.delayed(const Duration(seconds: 2));
-      if (!mounted) return;
+  void _startPolling(String id) {
+    _pollTimer?.cancel();
+    _pollAttempts = 0;
+    _consecutiveErrors = 0;
+    _pollTimer = Timer.periodic(const Duration(seconds: 2), (_) async {
+      if (!mounted) {
+        _pollTimer?.cancel();
+        return;
+      }
+      _pollAttempts++;
+      if (_pollAttempts > 90) {
+        _pollTimer?.cancel();
+        return;
+      }
       try {
         final job = await ref.read(apiClientProvider).getAIJob(id);
         if (!mounted) return;
+        _consecutiveErrors = 0;
         setState(() => _job = job);
         final s = job['status'];
-        if (s == 'completed' || s == 'failed' || s == 'uncertain') return;
+        if (s == 'completed' || s == 'failed' || s == 'uncertain') {
+          _pollTimer?.cancel();
+        }
       } on ApiException catch (e) {
-        if (!mounted) return;
-        setState(() => _error = e.message);
-        return;
+        _pollTimer?.cancel();
+        if (mounted) setState(() => _error = e.message);
+      } catch (e) {
+        _consecutiveErrors++;
+        if (_consecutiveErrors >= 3) {
+          _pollTimer?.cancel();
+          if (mounted) {
+            setState(() => _error = '轮询中断（$e），请点击刷新重试');
+          }
+        }
       }
-    }
+    });
   }
 
   Future<void> _pollOnce() async {
@@ -826,7 +956,12 @@ class _AIAssistDialogState extends ConsumerState<AIAssistDialog> {
     if (id == null) return;
     try {
       final job = await ref.read(apiClientProvider).getAIJob(id);
-      if (mounted) setState(() => _job = job);
+      if (mounted) {
+        setState(() {
+          _job = job;
+          _error = null;
+        });
+      }
     } catch (e) {
       if (mounted) setState(() => _error = e.toString());
     }
@@ -848,21 +983,39 @@ class _AIAssistDialogState extends ConsumerState<AIAssistDialog> {
   }
 
   Future<void> _adoptDecision(String result) async {
+    final repo = ref.read(taskRepositoryProvider);
+    final date = ref.read(todayProvider);
+    final decisions = await repo.watchDecisions(date).first;
+    final used = decisions
+        .where((d) => d.decisionText.trim().isNotEmpty)
+        .map((d) => d.slot)
+        .toSet();
+    var slot = 0;
+    for (var candidate = 1; candidate <= 3; candidate++) {
+      if (!used.contains(candidate)) {
+        slot = candidate;
+        break;
+      }
+    }
+    if (slot == 0) {
+      if (mounted) await showNotice(context, '今天的 3 个决策位已满，请先在复盘页整理');
+      return;
+    }
     final firstLine = result
         .split('\n')
         .map((e) => e.replaceAll(RegExp(r'^[#>\-*\s]+'), '').trim())
         .firstWhere((e) => e.isNotEmpty, orElse: () => 'AI 辅助后的判断');
-    await ref.read(taskRepositoryProvider).saveDecision(
-          date: ref.read(todayProvider),
-          slot: 1,
-          decisionText: firstLine.length > 120 ? firstLine.substring(0, 120) : firstLine,
-          rationale: '用户明确采纳的 AI 辅助建议；原始问题保留。',
-          participation: AiParticipation.assisted,
-          linkedIssueId: widget.issues.length == 1 ? widget.issues.first.id : null,
-          outcomeReflection: result,
-        );
+    await repo.saveDecision(
+      date: date,
+      slot: slot,
+      decisionText: firstLine.length > 120 ? firstLine.substring(0, 120) : firstLine,
+      rationale: '用户明确采纳的 AI 辅助建议；原始问题保留。',
+      participation: AiParticipation.assisted,
+      linkedIssueId: widget.issues.length == 1 ? widget.issues.first.id : null,
+      outcomeReflection: result,
+    );
     if (mounted) {
-      await showNotice(context, '已保存为今日决策草稿。原始记录未被自动修改。');
+      await showNotice(context, '已保存为今日决策 $slot 草稿。原始记录未被自动修改。');
     }
   }
 }
@@ -874,18 +1027,19 @@ class _JobStatus extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     final status = job['status']?.toString() ?? 'queued';
     final (label, color, icon) = switch (status) {
-      'queued' => ('排队中', AppColors.warning, Icons.schedule),
-      'running' => ('AI 正在处理', AppColors.blue, Icons.sync),
-      'completed' => ('已完成', AppColors.success, Icons.check_circle_outline),
-      'uncertain' => ('结果不确定', AppColors.warning, Icons.help_outline),
-      _ => ('失败', AppColors.danger, Icons.error_outline),
+      'queued' => ('排队中', palette.warningFg, Icons.schedule),
+      'running' => ('AI 正在处理', palette.primary, Icons.sync),
+      'completed' => ('已完成', palette.successFg, Icons.check_circle_outline),
+      'uncertain' => ('结果不确定', palette.warningFg, Icons.help_outline),
+      _ => ('失败', palette.dangerFg, Icons.error_outline),
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.08),
+        color: color.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(9),
       ),
       child: Row(
@@ -903,7 +1057,10 @@ class _JobStatus extends StatelessWidget {
             ),
           ),
           if (onRefresh != null)
-            IconButton(onPressed: onRefresh, icon: const Icon(Icons.refresh, size: 17)),
+            IconButton(
+              onPressed: onRefresh,
+              icon: const Icon(Icons.refresh, size: 17),
+            ),
         ],
       ),
     );

@@ -36,6 +36,7 @@ Future<void> captureAndRecognize(BuildContext context, WidgetRef ref) async {
   final oldSize = await windowManager.getSize();
   final oldPosition = await windowManager.getPosition();
   String? screenPath;
+  String? croppedPath;
   try {
     // Hide T5 before capturing so the selected region contains the desktop,
     // not the T5 window itself.
@@ -57,17 +58,18 @@ Future<void> captureAndRecognize(BuildContext context, WidgetRef ref) async {
       await windowManager.setPosition(oldPosition);
     }
     if (rect == null) return;
-    final cropped = await channel.invokeMethod<String>('cropImage', {
+    croppedPath = await channel.invokeMethod<String>('cropImage', {
       'path': screenPath,
       'x': rect.left.round(),
       'y': rect.top.round(),
       'width': rect.width.round(),
       'height': rect.height.round(),
     });
-    if (cropped == null || cropped.isEmpty) {
+    if (croppedPath == null || croppedPath.isEmpty) {
       throw OcrException('截取区域失败');
     }
-    await recognizeImagePath(context, ref, cropped);
+    if (!context.mounted) return;
+    await recognizeImagePath(context, ref, croppedPath);
   } catch (e) {
     try {
       await windowManager.show();
@@ -78,6 +80,15 @@ Future<void> captureAndRecognize(BuildContext context, WidgetRef ref) async {
       }
     } catch (_) {}
     if (context.mounted) await showError(context, e);
+  } finally {
+    for (final temp in [screenPath, croppedPath]) {
+      if (temp != null && temp.isNotEmpty) {
+        try {
+          final file = File(temp);
+          if (await file.exists()) await file.delete();
+        } catch (_) {}
+      }
+    }
   }
 }
 

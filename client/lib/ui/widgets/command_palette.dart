@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../theme/app_theme.dart';
@@ -18,6 +19,7 @@ Future<void> showCommandPalette(
   WidgetRef ref, {
   required ValueChanged<int> navigate,
 }) {
+  final parentContext = context;
   final commands = <_Command>[
     _Command(Icons.today_outlined, '今日', '回到今天工作台',
         (c, r) async => navigate(0)),
@@ -40,12 +42,19 @@ Future<void> showCommandPalette(
   ];
   return showDialog<void>(
     context: context,
-    builder: (context) => _CommandPalette(commands: commands),
+    builder: (_) => _CommandPalette(
+      parentContext: parentContext,
+      commands: commands,
+    ),
   );
 }
 
 class _CommandPalette extends ConsumerStatefulWidget {
-  const _CommandPalette({required this.commands});
+  const _CommandPalette({
+    required this.parentContext,
+    required this.commands,
+  });
+  final BuildContext parentContext;
   final List<_Command> commands;
 
   @override
@@ -55,6 +64,7 @@ class _CommandPalette extends ConsumerStatefulWidget {
 class _CommandPaletteState extends ConsumerState<_CommandPalette> {
   final _controller = TextEditingController();
   String _query = '';
+  int _selectedIndex = 0;
 
   @override
   void dispose() {
@@ -62,59 +72,105 @@ class _CommandPaletteState extends ConsumerState<_CommandPalette> {
     super.dispose();
   }
 
+  List<_Command> get _filtered => widget.commands
+      .where((c) =>
+          _query.isEmpty ||
+          c.title.toLowerCase().contains(_query) ||
+          c.subtitle.toLowerCase().contains(_query))
+      .toList();
+
+  Future<void> _execute(_Command command) async {
+    Navigator.pop(context);
+    if (!widget.parentContext.mounted) return;
+    await command.run(widget.parentContext, ref);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final items = widget.commands
-        .where((c) =>
-            _query.isEmpty ||
-            c.title.toLowerCase().contains(_query) ||
-            c.subtitle.toLowerCase().contains(_query))
-        .toList();
+    final palette = context.palette;
+    final items = _filtered;
+    final activeIndex =
+        items.isEmpty ? 0 : _selectedIndex.clamp(0, items.length - 1);
     return Dialog(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 520, maxHeight: 480),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: _controller,
-                autofocus: true,
-                onChanged: (v) => setState(() => _query = v.trim().toLowerCase()),
-                decoration: const InputDecoration(
-                  hintText: '输入命令或页面名称…',
-                  prefixIcon: Icon(Icons.search, size: 18),
-                ),
-              ),
-              const SizedBox(height: 8),
-              Flexible(
-                child: ListView.builder(
-                  shrinkWrap: true,
-                  itemCount: items.length,
-                  itemBuilder: (context, i) {
-                    final c = items[i];
-                    return ListTile(
-                      dense: true,
-                      leading: Icon(c.icon, size: 18, color: AppColors.blue),
-                      title: Text(c.title, style: const TextStyle(fontSize: 12.5)),
-                      subtitle: Text(c.subtitle,
-                          style: const TextStyle(fontSize: 10.5, color: AppColors.muted)),
-                      onTap: () async {
-                        Navigator.pop(context);
-                        await c.run(context, ref);
-                      },
-                    );
+      child: CallbackShortcuts(
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.arrowDown): () {
+            if (items.isEmpty) return;
+            setState(() => _selectedIndex = (activeIndex + 1) % items.length);
+          },
+          const SingleActivator(LogicalKeyboardKey.arrowUp): () {
+            if (items.isEmpty) return;
+            setState(() =>
+                _selectedIndex = (activeIndex - 1 + items.length) % items.length);
+          },
+        },
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 520, maxHeight: 480),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: _controller,
+                  autofocus: true,
+                  onChanged: (v) => setState(() {
+                    _query = v.trim().toLowerCase();
+                    _selectedIndex = 0;
+                  }),
+                  onSubmitted: (_) {
+                    if (items.isNotEmpty) {
+                      _execute(items[activeIndex]);
+                    }
                   },
+                  decoration: const InputDecoration(
+                    hintText: '输入命令或页面名称…',
+                    prefixIcon: Icon(Icons.search, size: 18),
+                  ),
                 ),
-              ),
-              const SizedBox(height: 4),
-              const Align(
-                alignment: Alignment.centerRight,
-                child: Text('Ctrl+K 打开 · Esc 关闭',
-                    style: TextStyle(fontSize: 9.5, color: AppColors.muted)),
-              ),
-            ],
+                const SizedBox(height: 8),
+                Flexible(
+                  child: items.isEmpty
+                      ? Padding(
+                          padding: const EdgeInsets.all(20),
+                          child: Text(
+                            '没有匹配的命令',
+                            style: TextStyle(fontSize: 12, color: palette.muted),
+                          ),
+                        )
+                      : ListView.builder(
+                          shrinkWrap: true,
+                          itemCount: items.length,
+                          itemBuilder: (context, i) {
+                            final c = items[i];
+                            final selected = i == activeIndex;
+                            return ListTile(
+                              dense: true,
+                              selected: selected,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              leading: Icon(c.icon, size: 18, color: palette.primary),
+                              title: Text(c.title, style: const TextStyle(fontSize: 12.5)),
+                              subtitle: Text(
+                                c.subtitle,
+                                style: TextStyle(fontSize: 10.5, color: palette.muted),
+                              ),
+                              onTap: () => _execute(c),
+                            );
+                          },
+                        ),
+                ),
+                const SizedBox(height: 4),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: Text(
+                    '↑↓ 选择 · Enter 执行 · Esc 关闭',
+                    style: TextStyle(fontSize: 9.5, color: palette.muted),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

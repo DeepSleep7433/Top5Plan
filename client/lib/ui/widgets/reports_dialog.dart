@@ -23,8 +23,16 @@ class _ReportsDialogState extends ConsumerState<ReportsDialog> {
     _future = ref.read(apiClientProvider).listReports(kind: _kind, limit: 30);
   }
 
+  void _reload() {
+    setState(() {
+      _selected = null;
+      _future = ref.read(apiClientProvider).listReports(kind: _kind, limit: 30);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     return Dialog(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 920, maxHeight: 760),
@@ -35,8 +43,10 @@ class _ReportsDialogState extends ConsumerState<ReportsDialog> {
               child: Row(
                 children: [
                   const Expanded(
-                    child: SectionTitle('自动复盘版本',
-                        subtitle: '原始记录与 AI 报告分开保存；重新生成会保留旧版本'),
+                    child: SectionTitle(
+                      '自动复盘版本',
+                      subtitle: '原始记录与 AI 报告分开保存；重新生成会保留旧版本',
+                    ),
                   ),
                   SegmentedButton<String>(
                     segments: const [
@@ -49,13 +59,16 @@ class _ReportsDialogState extends ConsumerState<ReportsDialog> {
                       setState(() {
                         _kind = v.first;
                         _selected = null;
-                        _future = ref.read(apiClientProvider).listReports(kind: _kind, limit: 30);
+                        _future = ref
+                            .read(apiClientProvider)
+                            .listReports(kind: _kind, limit: 30);
                       });
                     },
                   ),
                   IconButton(
-                      onPressed: () => Navigator.pop(context),
-                      icon: const Icon(Icons.close, size: 18)),
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.close, size: 18),
+                  ),
                 ],
               ),
             ),
@@ -65,7 +78,21 @@ class _ReportsDialogState extends ConsumerState<ReportsDialog> {
                 future: _future,
                 builder: (context, snapshot) {
                   if (snapshot.connectionState == ConnectionState.waiting) {
-                    return const Center(child: CircularProgressIndicator(strokeWidth: 2));
+                    return const Center(
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    );
+                  }
+                  if (snapshot.hasError) {
+                    return EmptyState(
+                      icon: Icons.cloud_off_outlined,
+                      title: '加载自动复盘失败',
+                      message: snapshot.error.toString(),
+                      action: OutlinedButton.icon(
+                        onPressed: _reload,
+                        icon: const Icon(Icons.refresh, size: 16),
+                        label: const Text('重试'),
+                      ),
+                    );
                   }
                   final reports = ((snapshot.data?['reports'] as List?) ?? const [])
                       .cast<Map<String, dynamic>>();
@@ -84,7 +111,9 @@ class _ReportsDialogState extends ConsumerState<ReportsDialog> {
                           ListTile(
                             leading: const Icon(Icons.description_outlined),
                             title: Text(
-                                '${r['kind'] == 'weekly' ? '周报' : '日报'} · ${r['id'].toString().substring(0, 8)}'),
+                              '${r['kind'] == 'weekly' ? '周报' : '日报'} · '
+                              '${r['id'].toString().length >= 8 ? r['id'].toString().substring(0, 8) : r['id']}',
+                            ),
                             subtitle: Text(
                               '数据截止 ${r['data_cutoff']} · 生成于 ${r['created_at']}',
                               style: const TextStyle(fontSize: 11),
@@ -108,7 +137,7 @@ class _ReportsDialogState extends ConsumerState<ReportsDialog> {
                               label: const Text('返回列表'),
                             ),
                             const Spacer(),
-                            finalSources(r),
+                            _sourcesCount(context, r),
                             const SizedBox(width: 8),
                             OutlinedButton.icon(
                               onPressed: () => _regenerate(r),
@@ -129,21 +158,25 @@ class _ReportsDialogState extends ConsumerState<ReportsDialog> {
                                 spacing: 10,
                                 runSpacing: 4,
                                 children: [
-                                  Text('周期 ${r['period_start']} — ${r['period_end']}',
-                                      style: const TextStyle(
-                                          fontSize: 10.5, color: AppColors.muted)),
-                                  Text('数据截止 ${r['data_cutoff']}',
-                                      style: const TextStyle(
-                                          fontSize: 10.5, color: AppColors.muted)),
-                                  Text('来源 ${((r['sources'] as List?) ?? const []).length} 条',
-                                      style: const TextStyle(
-                                          fontSize: 10.5, color: AppColors.muted)),
+                                  Text(
+                                    '周期 ${r['period_start']} — ${r['period_end']}',
+                                    style: TextStyle(fontSize: 10.5, color: palette.muted),
+                                  ),
+                                  Text(
+                                    '数据截止 ${r['data_cutoff']}',
+                                    style: TextStyle(fontSize: 10.5, color: palette.muted),
+                                  ),
+                                  Text(
+                                    '来源 ${((r['sources'] as List?) ?? const []).length} 条',
+                                    style: TextStyle(fontSize: 10.5, color: palette.muted),
+                                  ),
                                 ],
                               ),
                               const SizedBox(height: 10),
                               ExpansionTile(
                                 tilePadding: EdgeInsets.zero,
-                                title: const Text('查看来源记录 ID', style: TextStyle(fontSize: 12)),
+                                title: const Text('查看来源记录 ID',
+                                    style: TextStyle(fontSize: 12)),
                                 children: [
                                   for (final src in ((r['sources'] as List?) ?? const []))
                                     Align(
@@ -151,7 +184,9 @@ class _ReportsDialogState extends ConsumerState<ReportsDialog> {
                                       child: Text(
                                         '${(src as Map)['entity_type']} · ${src['entity_id']}',
                                         style: const TextStyle(
-                                            fontSize: 10.5, fontFamily: 'Consolas'),
+                                          fontSize: 10.5,
+                                          fontFamily: 'Consolas',
+                                        ),
                                       ),
                                     ),
                                 ],
@@ -176,28 +211,23 @@ class _ReportsDialogState extends ConsumerState<ReportsDialog> {
     );
   }
 
-  Widget finalSources(Map<String, dynamic> report) {
+  Widget _sourcesCount(BuildContext context, Map<String, dynamic> report) {
     final count = ((report['sources'] as List?) ?? const []).length;
-    return Text('$count 条来源',
-        style: const TextStyle(fontSize: 10.5, color: AppColors.muted));
+    return Text(
+      '$count 条来源',
+      style: TextStyle(fontSize: 10.5, color: context.palette.muted),
+    );
   }
 
   Future<void> _regenerate(Map<String, dynamic> report) async {
     try {
       await ref.read(apiClientProvider).regenerateReport(report['id'].toString());
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('已排队重新生成；旧报告版本会保留')),
-        );
-        setState(() {
-          _selected = null;
-          _future = ref.read(apiClientProvider).listReports(kind: _kind, limit: 30);
-        });
+        await showNotice(context, '已排队重新生成；旧报告版本会保留');
+        _reload();
       }
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('重新生成失败：$e')));
-      }
+      if (mounted) await showError(context, '重新生成失败：$e');
     }
   }
 }

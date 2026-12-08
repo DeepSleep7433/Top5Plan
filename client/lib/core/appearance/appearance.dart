@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-class T5Palette {
+
+class T5Palette extends ThemeExtension<T5Palette> {
   const T5Palette({
     required this.canvas,
     required this.surface,
@@ -61,6 +62,117 @@ class T5Palette {
   final Color statusbarFg;
   final Color navSelectedBg;
   final Color navSelectedFg;
+
+  static T5Palette of(BuildContext context) {
+    final theme = Theme.of(context);
+    return theme.extension<T5Palette>() ??
+        AppColorPreset.mist.paletteFor(theme.brightness);
+  }
+
+  @override
+  T5Palette copyWith({
+    Color? canvas,
+    Color? surface,
+    Color? elevated,
+    Color? sunken,
+    Color? hover,
+    Color? active,
+    Color? text,
+    Color? secondary,
+    Color? muted,
+    Color? border,
+    Color? control,
+    Color? primary,
+    Color? primaryHover,
+    Color? primaryPressed,
+    Color? onPrimary,
+    Color? primarySoft,
+    Color? onPrimarySoft,
+    Color? successFg,
+    Color? successBg,
+    Color? warningFg,
+    Color? warningBg,
+    Color? dangerFg,
+    Color? dangerBg,
+    Color? inputBg,
+    Color? sidebarBg,
+    Color? statusbarBg,
+    Color? statusbarFg,
+    Color? navSelectedBg,
+    Color? navSelectedFg,
+  }) {
+    return T5Palette(
+      canvas: canvas ?? this.canvas,
+      surface: surface ?? this.surface,
+      elevated: elevated ?? this.elevated,
+      sunken: sunken ?? this.sunken,
+      hover: hover ?? this.hover,
+      active: active ?? this.active,
+      text: text ?? this.text,
+      secondary: secondary ?? this.secondary,
+      muted: muted ?? this.muted,
+      border: border ?? this.border,
+      control: control ?? this.control,
+      primary: primary ?? this.primary,
+      primaryHover: primaryHover ?? this.primaryHover,
+      primaryPressed: primaryPressed ?? this.primaryPressed,
+      onPrimary: onPrimary ?? this.onPrimary,
+      primarySoft: primarySoft ?? this.primarySoft,
+      onPrimarySoft: onPrimarySoft ?? this.onPrimarySoft,
+      successFg: successFg ?? this.successFg,
+      successBg: successBg ?? this.successBg,
+      warningFg: warningFg ?? this.warningFg,
+      warningBg: warningBg ?? this.warningBg,
+      dangerFg: dangerFg ?? this.dangerFg,
+      dangerBg: dangerBg ?? this.dangerBg,
+      inputBg: inputBg ?? this.inputBg,
+      sidebarBg: sidebarBg ?? this.sidebarBg,
+      statusbarBg: statusbarBg ?? this.statusbarBg,
+      statusbarFg: statusbarFg ?? this.statusbarFg,
+      navSelectedBg: navSelectedBg ?? this.navSelectedBg,
+      navSelectedFg: navSelectedFg ?? this.navSelectedFg,
+    );
+  }
+
+  @override
+  T5Palette lerp(ThemeExtension<T5Palette>? other, double t) {
+    if (other is! T5Palette) return this;
+    return T5Palette(
+      canvas: Color.lerp(canvas, other.canvas, t)!,
+      surface: Color.lerp(surface, other.surface, t)!,
+      elevated: Color.lerp(elevated, other.elevated, t)!,
+      sunken: Color.lerp(sunken, other.sunken, t)!,
+      hover: Color.lerp(hover, other.hover, t)!,
+      active: Color.lerp(active, other.active, t)!,
+      text: Color.lerp(text, other.text, t)!,
+      secondary: Color.lerp(secondary, other.secondary, t)!,
+      muted: Color.lerp(muted, other.muted, t)!,
+      border: Color.lerp(border, other.border, t)!,
+      control: Color.lerp(control, other.control, t)!,
+      primary: Color.lerp(primary, other.primary, t)!,
+      primaryHover: Color.lerp(primaryHover, other.primaryHover, t)!,
+      primaryPressed: Color.lerp(primaryPressed, other.primaryPressed, t)!,
+      onPrimary: Color.lerp(onPrimary, other.onPrimary, t)!,
+      primarySoft: Color.lerp(primarySoft, other.primarySoft, t)!,
+      onPrimarySoft: Color.lerp(onPrimarySoft, other.onPrimarySoft, t)!,
+      successFg: Color.lerp(successFg, other.successFg, t)!,
+      successBg: Color.lerp(successBg, other.successBg, t)!,
+      warningFg: Color.lerp(warningFg, other.warningFg, t)!,
+      warningBg: Color.lerp(warningBg, other.warningBg, t)!,
+      dangerFg: Color.lerp(dangerFg, other.dangerFg, t)!,
+      dangerBg: Color.lerp(dangerBg, other.dangerBg, t)!,
+      inputBg: Color.lerp(inputBg, other.inputBg, t)!,
+      sidebarBg: Color.lerp(sidebarBg, other.sidebarBg, t)!,
+      statusbarBg: Color.lerp(statusbarBg, other.statusbarBg, t)!,
+      statusbarFg: Color.lerp(statusbarFg, other.statusbarFg, t)!,
+      navSelectedBg: Color.lerp(navSelectedBg, other.navSelectedBg, t)!,
+      navSelectedFg: Color.lerp(navSelectedFg, other.navSelectedFg, t)!,
+    );
+  }
+}
+
+extension T5PaletteContext on BuildContext {
+  T5Palette get palette => T5Palette.of(this);
 }
 
 enum AppColorPreset {

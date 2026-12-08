@@ -130,6 +130,21 @@ flutter test test/real_server_sync_test.dart
 | 后台同步系统调度 | 代码交付 | WorkManager 周期任务；未声称真机准点 |
 | APK 安装、启动、升级保留数据 | 未执行 | 无设备 |
 
+## 7.15 v1.14.0 前端架构、性能、响应式与官网优化（2026-12-08）
+
+| 项目 | 结果 | 说明 |
+| --- | --- | --- |
+| Flutter 单元与组件回归 | 通过 | `flutter test --no-pub`：51 项通过（含新增 11 项：主题隔离、设置同步合并、跨零点刷新、周历/看板/回填/365天热力图/360px & 1.5x 字体缩放响应冒烟） |
+| Flutter 静态分析 | 通过 | `flutter analyze --no-pub`：所有新增/修改文件 0 error、0 warning（仅余 Flutter 3.47+ 弃用提示及历史未修改文件既有提示） |
+| Windows Release 构建 | 通过 | `client/build/windows/x64/runner/Release` 总大小 36.59 MiB（≤ 50 MiB 预算），WebView/Chromium/CEF 残留 0 |
+| Android ARM64 APK 构建 | 通过（R8 压缩） | `--target-platform android-arm64` + R8 代码/资源裁剪，产物 26.88 MiB（对比 v1.13.1 多 ABI 74.51 MiB 缩减 63.9%） |
+| 官网构建与预渲染 | 通过 | `landing/` `npm run build` 输出预渲染 `dist/index.html` 与 `dist/download/index.html`，`dist/` 无 `hmsmiyu` 暴露 |
+| 安全审计 | 通过 | `python tools/security-audit.py` 通过 |
+| `t5plan.com` 部署与可达性 | 通过 | Cloudflare Pages（`t5plan` 项目，保留既有 `functions/login.js`）已部署；`/` 与 `/download/` 实测返回预渲染 HTML 且无 `hmsmiyu` 暴露；`/downloads/t5-setup-1.13.1-x64.exe`、`/apk` 302 及 HK `1.13.1/SHA256SUMS.txt`、`/t5/readyz` 均返回正常 |
+| Windows `1.14.0+17` 安装包与 5 分钟内存 | 未执行 | 本次仅代码升版与双仓同步，未打包 EXE 安装包及运行态 Private Bytes 复测 |
+| Android 真机安装 / ML Kit / 应用内更新 | 未执行（阻塞） | 无已连接 Android 真机，R8 裁剪后的真机行为需真机复验 |
+| HK `1.14.0` 安装包上传与更新公告 | 未执行 | 留待正式封包发布时执行 `packaging/publish-hk.ps1` |
+
 ## 7.14 v1.13.1 表单与图标比例统一（2026-12-01）
 
 | 项目 | 结果 | 说明 |

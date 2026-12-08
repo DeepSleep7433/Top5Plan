@@ -1,5 +1,3 @@
-import 'dart:ui' show FontFeature;
-
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -27,40 +25,46 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(24, 18, 24, 8),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('专注', style: Theme.of(context).textTheme.headlineMedium),
-                    const SizedBox(height: 3),
-                    Text('记录实际专注时间；休息与暂停不计入',
+    final palette = context.palette;
+    return PageMaxWidth(
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 18, 24, 8),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('专注',
+                          style: Theme.of(context).textTheme.headlineMedium),
+                      const SizedBox(height: 3),
+                      Text(
+                        '记录实际专注时间；休息与暂停不计入',
                         style: Theme.of(context)
                             .textTheme
                             .bodySmall
-                            ?.copyWith(color: AppColors.muted)),
-                  ],
+                            ?.copyWith(color: palette.muted),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              SegmentedButton<int>(
-                segments: const [
-                  ButtonSegment(value: 0, label: Text('计时')),
-                  ButtonSegment(value: 1, label: Text('统计')),
-                ],
-                selected: {_tab},
-                onSelectionChanged: (v) => setState(() => _tab = v.first),
-                showSelectedIcon: false,
-              ),
-            ],
+                SegmentedButton<int>(
+                  segments: const [
+                    ButtonSegment(value: 0, label: Text('计时')),
+                    ButtonSegment(value: 1, label: Text('统计')),
+                  ],
+                  selected: {_tab},
+                  onSelectionChanged: (v) => setState(() => _tab = v.first),
+                  showSelectedIcon: false,
+                ),
+              ],
+            ),
           ),
-        ),
-        Expanded(child: _tab == 0 ? const _TimerPane() : const FocusStatsPane()),
-      ],
+          Expanded(child: _tab == 0 ? const _TimerPane() : const FocusStatsPane()),
+        ],
+      ),
     );
   }
 }
@@ -107,11 +111,15 @@ class _LocalTimerCardState extends ConsumerState<_LocalTimerCard> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     final s = widget.state;
     final notifier = ref.read(localFocusProvider.notifier);
     final prefs = ref.read(appPreferencesProvider);
     final progress = s.progress;
     final size = math.min(MediaQuery.sizeOf(context).width * 0.56, 280.0);
+    final displaySeconds = s.active || s.finished
+        ? s.remainingSeconds
+        : prefs.focusMinutes * 60;
     return SectionCard(
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -124,7 +132,7 @@ class _LocalTimerCardState extends ConsumerState<_LocalTimerCard> {
               if (s.active)
                 StatusPill(
                   label: s.paused ? '已暂停' : '进行中',
-                  color: s.paused ? AppColors.warning : AppColors.success,
+                  color: s.paused ? palette.warningFg : palette.successFg,
                 ),
             ],
           ),
@@ -141,7 +149,8 @@ class _LocalTimerCardState extends ConsumerState<_LocalTimerCard> {
                   child: CircularProgressIndicator(
                     value: progress,
                     strokeWidth: 8,
-                    backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+                    backgroundColor:
+                        Theme.of(context).colorScheme.surfaceContainerHighest,
                     strokeCap: StrokeCap.round,
                   ),
                 ),
@@ -149,19 +158,21 @@ class _LocalTimerCardState extends ConsumerState<_LocalTimerCard> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      _clock(s.remainingSeconds),
+                      _clock(displaySeconds),
                       style: TextStyle(
                         fontSize: 42,
                         fontWeight: FontWeight.w700,
                         letterSpacing: -1.4,
                         fontFeatures: const [FontFeature.tabularFigures()],
-                        color: s.paused ? AppColors.muted : null,
+                        color: s.paused ? palette.muted : null,
                       ),
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      s.active ? (s.paused ? '暂停中' : '保持专注') : '${prefs.focusMinutes} 分钟',
-                      style: const TextStyle(fontSize: 12.5, color: AppColors.muted),
+                      s.active
+                          ? (s.paused ? '暂停中' : '保持专注')
+                          : '${prefs.focusMinutes} 分钟',
+                      style: TextStyle(fontSize: 12.5, color: palette.muted),
                     ),
                   ],
                 ),
@@ -176,7 +187,11 @@ class _LocalTimerCardState extends ConsumerState<_LocalTimerCard> {
                 OutlinedButton.icon(
                   onPressed: _pickTask,
                   icon: const Icon(Icons.link, size: 16),
-                  label: Text(_task == null ? '关联任务（可选）' : _task!.title),
+                  label: Text(
+                    _task == null ? '关联任务（可选）' : _task!.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
                 const SizedBox(height: 9),
                 FilledButton.icon(
@@ -191,7 +206,8 @@ class _LocalTimerCardState extends ConsumerState<_LocalTimerCard> {
           else if (s.finished)
             Column(
               children: [
-                const Text('本次专注已结束', style: TextStyle(fontWeight: FontWeight.w600)),
+                const Text('本次专注已结束',
+                    style: TextStyle(fontWeight: FontWeight.w600)),
                 const SizedBox(height: 8),
                 OutlinedButton(
                   onPressed: notifier.dismissFinished,
@@ -221,7 +237,9 @@ class _LocalTimerCardState extends ConsumerState<_LocalTimerCard> {
                     onPressed: () => notifier.end(),
                     icon: const Icon(Icons.stop, size: 18),
                     label: const Text('提前结束'),
-                    style: OutlinedButton.styleFrom(foregroundColor: AppColors.danger),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: palette.dangerFg,
+                    ),
                   ),
                 ),
               ],
@@ -233,7 +251,7 @@ class _LocalTimerCardState extends ConsumerState<_LocalTimerCard> {
 
   Future<void> _pickTask() async {
     final t = await showTaskPicker(context, ref, title: '关联专注任务');
-    if (t != null) setState(() => _task = t);
+    if (t != null && mounted) setState(() => _task = t);
   }
 
   String _clock(int seconds) =>
@@ -257,6 +275,9 @@ class _SharedFocusCardState extends ConsumerState<_SharedFocusCard> {
   String? _taskId;
   String _label = '';
 
+  bool get _isForegroundActive =>
+      ref.read(appWindowVisibleProvider) && ref.read(activeTabIndexProvider) == 4;
+
   @override
   void initState() {
     super.initState();
@@ -270,8 +291,30 @@ class _SharedFocusCardState extends ConsumerState<_SharedFocusCard> {
     super.dispose();
   }
 
+  void _syncTimers() {
+    final shouldRun = _session != null && _isForegroundActive;
+    _schedulePoll(shouldRun);
+    _scheduleUiTick(shouldRun);
+  }
+
   @override
   Widget build(BuildContext context) {
+    ref.listen<bool>(appWindowVisibleProvider, (_, visible) {
+      if (visible && ref.read(activeTabIndexProvider) == 4) {
+        if (_session != null) unawaited(_pollOnce());
+      }
+      _syncTimers();
+    });
+    ref.listen<int>(activeTabIndexProvider, (prev, next) {
+      if (next == 4 && prev != 4) {
+        unawaited(_refresh());
+      } else if (next != 4) {
+        _poll?.cancel();
+        _uiTick?.cancel();
+      }
+    });
+
+    final palette = context.palette;
     final active = _session != null;
     final deviceId = ref.read(deviceIdProvider);
     final control = _session?['control_device_id'] == deviceId;
@@ -291,20 +334,30 @@ class _SharedFocusCardState extends ConsumerState<_SharedFocusCard> {
               IconButton(
                 onPressed: _loading ? null : _refresh,
                 icon: _loading
-                    ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
                     : const Icon(Icons.refresh, size: 18),
               ),
             ],
           ),
           const SizedBox(height: 10),
           if (!active) ...[
-            const Text('没有正在进行的共享计时。',
-                style: TextStyle(fontSize: 12.5, color: AppColors.muted)),
+            Text(
+              '没有正在进行的共享计时。',
+              style: TextStyle(fontSize: 12.5, color: palette.muted),
+            ),
             const SizedBox(height: 12),
             OutlinedButton.icon(
               onPressed: _pickTask,
               icon: const Icon(Icons.link, size: 16),
-              label: Text(_taskId == null ? '关联任务（可选）' : '已关联任务'),
+              label: Text(
+                _taskId == null ? '关联任务（可选）' : (_label.isEmpty ? '已关联任务' : _label),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
             const SizedBox(height: 8),
             FilledButton.icon(
@@ -316,7 +369,7 @@ class _SharedFocusCardState extends ConsumerState<_SharedFocusCard> {
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: state == 'paused' ? AppColors.warning.withValues(alpha: 0.08) : AppColors.soft(context),
+                color: state == 'paused' ? palette.warningBg : palette.primarySoft,
                 borderRadius: BorderRadius.circular(11),
               ),
               child: Column(
@@ -333,20 +386,24 @@ class _SharedFocusCardState extends ConsumerState<_SharedFocusCard> {
                     state == 'paused' ? '已暂停' : '运行中',
                     style: TextStyle(
                       fontSize: 12,
-                      color: state == 'paused' ? AppColors.warning : AppColors.blue,
+                      color: state == 'paused'
+                          ? palette.warningFg
+                          : palette.onPrimarySoft,
                     ),
                   ),
                   const SizedBox(height: 6),
                   Text(
                     control ? '本机持有控制权' : '另一台设备正在控制',
-                    style: const TextStyle(fontSize: 11, color: AppColors.muted),
+                    style: TextStyle(fontSize: 11, color: palette.muted),
                   ),
                   if (_offline)
-                    const Padding(
-                      padding: EdgeInsets.only(top: 5),
-                      child: Text('网络中断：仅显示预计剩余时间，控制操作需联网确认',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 10.5, color: AppColors.warning)),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 5),
+                      child: Text(
+                        '网络中断：仅显示预计剩余时间，控制操作需联网确认',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 10.5, color: palette.warningFg),
+                      ),
                     ),
                 ],
               ),
@@ -362,27 +419,40 @@ class _SharedFocusCardState extends ConsumerState<_SharedFocusCard> {
                 children: [
                   Expanded(
                     child: state == 'paused'
-                        ? FilledButton(onPressed: _offline ? null : _resume, child: const Text('继续'))
-                        : OutlinedButton(onPressed: _offline ? null : _pause, child: const Text('暂停')),
+                        ? FilledButton(
+                            onPressed: _offline ? null : _resume,
+                            child: const Text('继续'),
+                          )
+                        : OutlinedButton(
+                            onPressed: _offline ? null : _pause,
+                            child: const Text('暂停'),
+                          ),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: OutlinedButton(
                       onPressed: _offline ? null : _end,
-                      style: OutlinedButton.styleFrom(foregroundColor: AppColors.danger),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: palette.dangerFg,
+                      ),
                       child: const Text('结束'),
                     ),
                   ),
                 ],
               ),
             const SizedBox(height: 6),
-            Text('已专注 ${_clock(elapsed)} · 版本 ${_session?['version']}',
-                textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 10.5, color: AppColors.muted)),
+            Text(
+              '已专注 ${_clock(elapsed)} · 版本 ${_session?['version']}',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 10.5, color: palette.muted),
+            ),
           ],
           if (_error != null) ...[
             const SizedBox(height: 9),
-            Text(_error!, style: const TextStyle(fontSize: 11, color: AppColors.danger)),
+            Text(
+              _error!,
+              style: TextStyle(fontSize: 11, color: palette.dangerFg),
+            ),
           ],
         ],
       ),
@@ -403,8 +473,7 @@ class _SharedFocusCardState extends ConsumerState<_SharedFocusCard> {
         _lastFetch = DateTime.now();
         _offline = false;
       });
-      _schedulePoll(session != null);
-      _scheduleUiTick(session != null);
+      _syncTimers();
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() {
@@ -425,6 +494,7 @@ class _SharedFocusCardState extends ConsumerState<_SharedFocusCard> {
 
   void _schedulePoll(bool active) {
     _poll?.cancel();
+    _poll = null;
     if (!active) return;
     _poll = Timer.periodic(const Duration(seconds: 5), (_) => _pollOnce());
   }
@@ -439,6 +509,7 @@ class _SharedFocusCardState extends ConsumerState<_SharedFocusCard> {
   }
 
   Future<void> _pollOnce() async {
+    if (!_isForegroundActive) return;
     try {
       final response = await ref.read(apiClientProvider).focusCurrent();
       if (!mounted) return;
@@ -449,8 +520,7 @@ class _SharedFocusCardState extends ConsumerState<_SharedFocusCard> {
         _offline = false;
         _error = null;
       });
-      _schedulePoll(session != null);
-      _scheduleUiTick(session != null);
+      _syncTimers();
     } catch (e) {
       if (mounted) {
         setState(() {
@@ -495,8 +565,7 @@ class _SharedFocusCardState extends ConsumerState<_SharedFocusCard> {
         _lastFetch = DateTime.now();
         _error = null;
       });
-      _schedulePoll(true);
-      _scheduleUiTick(true);
+      _syncTimers();
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } finally {
@@ -520,8 +589,7 @@ class _SharedFocusCardState extends ConsumerState<_SharedFocusCard> {
         _error = null;
         _offline = false;
       });
-      _schedulePoll(_session != null);
-      _scheduleUiTick(_session != null);
+      _syncTimers();
     } on ApiException catch (e) {
       if (mounted) {
         setState(() => _error = e.message);
@@ -539,7 +607,7 @@ class _SharedFocusCardState extends ConsumerState<_SharedFocusCard> {
 
   Future<void> _pickTask() async {
     final t = await showTaskPicker(context, ref, title: '关联共享专注任务');
-    if (t != null) {
+    if (t != null && mounted) {
       setState(() {
         _taskId = t.id;
         _label = t.title;
@@ -566,10 +634,11 @@ class _FocusStatsPaneState extends ConsumerState<FocusStatsPane> {
   }
 
   void _load() {
-    final now = DateTime.now();
+    final now = ref.read(clockProvider).now();
     final start = switch (_range) {
       0 => DateTime(now.year, now.month, now.day),
-      1 => DateTime(now.year, now.month, now.day).subtract(Duration(days: now.weekday - 1)),
+      1 => DateTime(now.year, now.month, now.day)
+          .subtract(Duration(days: now.weekday - 1)),
       _ => DateTime(now.year, now.month, 1),
     };
     final end = switch (_range) {
@@ -583,6 +652,12 @@ class _FocusStatsPaneState extends ConsumerState<FocusStatsPane> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<AsyncValue<int>>(todayFocusSecondsProvider, (prev, next) {
+      if (prev?.value != next.value) {
+        setState(_load);
+      }
+    });
+    final palette = context.palette;
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(24, 6, 24, 20),
       child: Column(
@@ -609,61 +684,44 @@ class _FocusStatsPaneState extends ConsumerState<FocusStatsPane> {
             future: _future,
             builder: (context, snapshot) {
               if (!snapshot.hasData) {
-                return const Center(child: Padding(padding: EdgeInsets.all(30), child: CircularProgressIndicator(strokeWidth: 2)));
+                return const Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(30),
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                );
               }
               final rows = snapshot.data!;
-              final total = rows.fold<int>(0, (a, r) => a + ((r['seconds'] as num?)?.toInt() ?? 0));
+              final total = rows.fold<int>(
+                0,
+                (a, r) => a + ((r['seconds'] as num?)?.toInt() ?? 0),
+              );
+              final maxSec = rows.isEmpty
+                  ? 1
+                  : math.max(
+                      1,
+                      rows
+                          .map((e) => (e['seconds'] as num?)?.toInt() ?? 0)
+                          .reduce(math.max),
+                    );
               return SectionCard(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    SectionTitle('专注总览', subtitle: '重叠区间已去重，不会重复计入'),
+                    const SectionTitle('专注总览', subtitle: '重叠区间已去重，不会重复计入'),
                     const SizedBox(height: 15),
-                    Text('${total ~/ 3600}h ${(total % 3600) ~/ 60}m',
-                        style: const TextStyle(fontSize: 31, fontWeight: FontWeight.w700)),
+                    Text(
+                      '${total ~/ 3600}h ${(total % 3600) ~/ 60}m',
+                      style: const TextStyle(fontSize: 31, fontWeight: FontWeight.w700),
+                    ),
                     const SizedBox(height: 10),
                     if (rows.isEmpty)
-                      const Text('这个区间还没有专注记录',
-                          style: TextStyle(fontSize: 12, color: AppColors.muted))
+                      Text(
+                        '这个区间还没有专注记录',
+                        style: TextStyle(fontSize: 12, color: palette.muted),
+                      )
                     else
-                      SizedBox(
-                        height: 150,
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            for (final r in rows)
-                              Expanded(
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(horizontal: 3),
-                                  child: Column(
-                                    mainAxisAlignment: MainAxisAlignment.end,
-                                    children: [
-                                      Text('${(((r['seconds'] as num?)?.toInt() ?? 0) / 60).round()}m',
-                                          style: const TextStyle(fontSize: 9, color: AppColors.muted)),
-                                      const SizedBox(height: 3),
-                                      Container(
-                                        height: math.max(
-                                            3,
-                                            100 *
-                                                ((r['seconds'] as num?)?.toInt() ?? 0) /
-                                                math.max(1, rows.map((e) => (e['seconds'] as num?)?.toInt() ?? 0).reduce(math.max))),
-                                        decoration: BoxDecoration(
-                                          color: AppColors.blue,
-                                          borderRadius: BorderRadius.circular(4),
-                                        ),
-                                      ),
-                                      const SizedBox(height: 4),
-                                      Text(
-                                        (r['day']?.toString() ?? '').substring(5),
-                                        style: const TextStyle(fontSize: 9, color: AppColors.muted),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
+                      _FocusDayChart(rows: rows, maxSec: maxSec),
                   ],
                 ),
               );
@@ -681,47 +739,130 @@ class _FocusStatsPaneState extends ConsumerState<FocusStatsPane> {
                     const SectionTitle('按任务', subtitle: '未关联任务的独立专注单独列出'),
                     const SizedBox(height: 10),
                     if (rows.isEmpty)
-                      const Text('暂无数据', style: TextStyle(fontSize: 12, color: AppColors.muted))
+                      Text('暂无数据',
+                          style: TextStyle(fontSize: 12, color: palette.muted))
                     else
-                      for (final r in rows)
-                        FutureBuilder<Task?>(
-                          future: r['task_id'] == null
-                              ? Future.value(null)
-                              : ref.read(taskRepositoryProvider).getTask(r['task_id'].toString()),
-                          builder: (context, taskSnapshot) {
-                            final task = taskSnapshot.data;
-                            final seconds = (r['seconds'] as num?)?.toInt() ?? 0;
-                            return InkWell(
-                              onTap: task == null
-                                  ? null
-                                  : () => openTaskEditor(context, ref, task: task),
-                              borderRadius: BorderRadius.circular(8),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
-                                child: Row(
-                                  children: [
-                                    Icon(task == null ? Icons.timer_outlined : Icons.task_alt,
-                                        size: 15, color: AppColors.muted),
-                                    const SizedBox(width: 8),
-                                    Expanded(
-                                        child: Text(task?.title ?? '未关联任务',
-                                            style: const TextStyle(fontSize: 12.5))),
-                                    if (task != null)
-                                      const Icon(Icons.chevron_right, size: 15, color: AppColors.muted),
-                                    const SizedBox(width: 4),
-                                    Text(formatDuration(seconds),
-                                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                                  ],
-                                ),
-                              ),
-                            );
-                          },
-                        ),
+                      for (final r in rows) _buildTaskFocusRow(context, r),
                   ],
                 ),
               );
             },
           ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTaskFocusRow(BuildContext context, Map<String, Object?> r) {
+    final palette = context.palette;
+    final taskId = r['task_id']?.toString();
+    final title = r['task_title']?.toString();
+    final seconds = (r['seconds'] as num?)?.toInt() ?? 0;
+    final hasTask = taskId != null && taskId.isNotEmpty && title != null;
+    return InkWell(
+      onTap: !hasTask
+          ? null
+          : () async {
+              final task = await ref.read(taskRepositoryProvider).getTask(taskId);
+              if (task != null && context.mounted) {
+                await openTaskEditor(context, ref, task: task);
+              }
+            },
+      borderRadius: BorderRadius.circular(8),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+        child: Row(
+          children: [
+            Icon(
+              hasTask ? Icons.task_alt : Icons.timer_outlined,
+              size: 15,
+              color: palette.muted,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                title ?? '未关联任务',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 12.5),
+              ),
+            ),
+            if (hasTask)
+              Icon(Icons.chevron_right, size: 15, color: palette.muted),
+            const SizedBox(width: 4),
+            Text(
+              formatDuration(seconds),
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _FocusDayChart extends StatelessWidget {
+  const _FocusDayChart({required this.rows, required this.maxSec});
+  final List<Map<String, Object?>> rows;
+  final int maxSec;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final scrollable = rows.length > 10;
+    Widget bar(Map<String, Object?> r) {
+      final secs = (r['seconds'] as num?)?.toInt() ?? 0;
+      final dayRaw = r['day']?.toString() ?? '';
+      final dayLabel = dayRaw.length >= 5 ? dayRaw.substring(5) : dayRaw;
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 3),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            Text(
+              '${(secs / 60).round()}m',
+              maxLines: 1,
+              style: TextStyle(fontSize: 9, color: palette.muted),
+            ),
+            const SizedBox(height: 3),
+            Container(
+              height: math.max(3, 100 * secs / maxSec),
+              decoration: BoxDecoration(
+                color: palette.primary,
+                borderRadius: BorderRadius.circular(4),
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              dayLabel,
+              maxLines: 1,
+              style: TextStyle(fontSize: 9, color: palette.muted),
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (scrollable) {
+      return SizedBox(
+        height: 154,
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              for (final r in rows) SizedBox(width: 34, child: bar(r)),
+            ],
+          ),
+        ),
+      );
+    }
+    return SizedBox(
+      height: 154,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          for (final r in rows) Expanded(child: bar(r)),
         ],
       ),
     );

@@ -1,48 +1,43 @@
+import 'dart:io' show Platform;
+
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import '../../core/appearance/appearance.dart';
 
-class AppColors {
-  static Color blue = const Color(0xFF3F6F95);
-  static Color blueSoft = const Color(0xFFDCEAF6);
-  static Color bg = const Color(0xFFF2F5F8);
-  static Color surface = const Color(0xFFFAFCFE);
-  static const muted = Color(0xFF6B7280);
-  static const line = Color(0xFFE5E7EB);
-  static const success = Color(0xFF2F9E67);
-  static const warning = Color(0xFFD98B2B);
-  static const danger = Color(0xFFD14B4B);
-  static Color darkBg = const Color(0xFF151C23);
-  static Color darkSurface = const Color(0xFF1E2832);
-  static const darkLine = Color(0xFF3A4B5A);
+export '../../core/appearance/appearance.dart' show T5Palette, T5PaletteContext;
 
-  static Color soft(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return scheme.brightness == Brightness.dark
-        ? scheme.primaryContainer
-        : Color.alphaBlend(
-            scheme.primary.withValues(alpha: 0.10),
-            scheme.surface,
-          );
-  }
+/// Whether the current platform should use touch-friendly hit targets.
+bool isTouchPlatform() => !kIsWeb && (Platform.isAndroid || Platform.isIOS);
 
-  static void applyPalette(T5Palette palette) {
-    blue = palette.primary;
-    blueSoft = palette.primarySoft;
-    bg = palette.canvas;
-    surface = palette.surface;
-    darkBg = palette.canvas;
-    darkSurface = palette.surface;
-  }
-}
+final Map<(Brightness, AppColorPreset, bool, bool), ThemeData> _themeCache = {};
 
 ThemeData buildAppTheme(
   Brightness brightness, {
   bool reduceMotion = false,
   AppColorPreset preset = AppColorPreset.mist,
+  bool? touchFriendly,
+}) {
+  final touch = touchFriendly ?? isTouchPlatform();
+  final key = (brightness, preset, reduceMotion, touch);
+  return _themeCache.putIfAbsent(
+    key,
+    () => _createAppTheme(
+      brightness,
+      reduceMotion: reduceMotion,
+      preset: preset,
+      touch: touch,
+    ),
+  );
+}
+
+ThemeData _createAppTheme(
+  Brightness brightness, {
+  required bool reduceMotion,
+  required AppColorPreset preset,
+  required bool touch,
 }) {
   final palette = preset.paletteFor(brightness);
-  AppColors.applyPalette(palette);
   final scheme = ColorScheme(
     brightness: brightness,
     primary: palette.primary,
@@ -75,6 +70,7 @@ ThemeData buildAppTheme(
     onInverseSurface: palette.surface,
     inversePrimary: palette.primarySoft,
   );
+  final isWindows = !kIsWeb && Platform.isWindows;
   final base = ThemeData(
     useMaterial3: true,
     brightness: brightness,
@@ -83,17 +79,19 @@ ThemeData buildAppTheme(
     canvasColor: palette.canvas,
     cardColor: palette.surface,
     dividerColor: palette.border,
-    fontFamily: 'Microsoft YaHei UI',
+    fontFamily: isWindows ? 'Microsoft YaHei UI' : null,
     fontFamilyFallback: const [
       'Microsoft YaHei',
       'PingFang SC',
       'Noto Sans CJK SC',
       'Noto Sans SC',
       'Segoe UI',
+      'Roboto',
       'sans-serif',
     ],
-    visualDensity: VisualDensity.compact,
+    visualDensity: touch ? VisualDensity.standard : VisualDensity.compact,
     splashFactory: InkSparkle.splashFactory,
+    extensions: <ThemeExtension<dynamic>>[palette],
   );
   final text = base.textTheme
       .apply(bodyColor: palette.text, displayColor: palette.text)
@@ -140,6 +138,8 @@ ThemeData buildAppTheme(
           color: palette.text,
         ),
       );
+  final buttonMinHeight = touch ? 44.0 : 38.0;
+  final iconButtonSize = touch ? 44.0 : 32.0;
   return base.copyWith(
     textTheme: text,
     iconTheme: IconThemeData(color: palette.secondary),
@@ -151,10 +151,12 @@ ThemeData buildAppTheme(
     ),
     iconButtonTheme: IconButtonThemeData(
       style: ButtonStyle(
-        iconSize: const WidgetStatePropertyAll(18),
-        minimumSize: const WidgetStatePropertyAll(Size(32, 32)),
+        iconSize: WidgetStatePropertyAll(touch ? 20 : 18),
+        minimumSize: WidgetStatePropertyAll(Size(iconButtonSize, iconButtonSize)),
         padding: const WidgetStatePropertyAll(EdgeInsets.zero),
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        tapTargetSize: touch
+            ? MaterialTapTargetSize.padded
+            : MaterialTapTargetSize.shrinkWrap,
       ),
     ),
     appBarTheme: AppBarTheme(
@@ -202,10 +204,19 @@ ThemeData buildAppTheme(
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: palette.inputBg,
-      isDense: true,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-      prefixIconConstraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-      suffixIconConstraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+      isDense: !touch,
+      contentPadding: EdgeInsets.symmetric(
+        horizontal: touch ? 12 : 10,
+        vertical: touch ? 12 : 9,
+      ),
+      prefixIconConstraints: BoxConstraints(
+        minWidth: touch ? 40 : 32,
+        minHeight: touch ? 40 : 32,
+      ),
+      suffixIconConstraints: BoxConstraints(
+        minWidth: touch ? 40 : 32,
+        minHeight: touch ? 40 : 32,
+      ),
       labelStyle: TextStyle(color: palette.muted, fontSize: 12.5),
       floatingLabelStyle: TextStyle(color: palette.primary, fontSize: 12),
       helperStyle: TextStyle(color: palette.muted, fontSize: 10.5),
@@ -226,7 +237,7 @@ ThemeData buildAppTheme(
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        minimumSize: const Size(0, 38),
+        minimumSize: Size(0, buttonMinHeight),
         padding: const EdgeInsets.symmetric(horizontal: 16),
         backgroundColor: palette.primary,
         foregroundColor: palette.onPrimary,
@@ -238,7 +249,7 @@ ThemeData buildAppTheme(
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
-        minimumSize: const Size(0, 38),
+        minimumSize: Size(0, buttonMinHeight),
         padding: const EdgeInsets.symmetric(horizontal: 14),
         foregroundColor: palette.text,
         side: BorderSide(color: palette.control),
@@ -247,6 +258,7 @@ ThemeData buildAppTheme(
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
+        minimumSize: touch ? const Size(44, 44) : null,
         foregroundColor: palette.primary,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       ),
@@ -258,7 +270,7 @@ ThemeData buildAppTheme(
       labelStyle: TextStyle(color: palette.text, fontSize: 12),
       secondaryLabelStyle: TextStyle(color: palette.onPrimarySoft, fontSize: 12),
       side: BorderSide(color: palette.border),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      padding: EdgeInsets.symmetric(horizontal: touch ? 10 : 8, vertical: touch ? 6 : 2),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
     ),
     switchTheme: SwitchThemeData(
@@ -322,12 +334,26 @@ ThemeData buildAppTheme(
     ),
     pageTransitionsTheme: reduceMotion
         ? const PageTransitionsTheme(builders: {
-            TargetPlatform.windows: FadeForwardsPageTransitionsBuilder(),
-            TargetPlatform.android: FadeForwardsPageTransitionsBuilder(),
+            TargetPlatform.windows: _NoTransitionsBuilder(),
+            TargetPlatform.android: _NoTransitionsBuilder(),
           })
         : const PageTransitionsTheme(builders: {
             TargetPlatform.windows: FadeForwardsPageTransitionsBuilder(),
             TargetPlatform.android: ZoomPageTransitionsBuilder(),
           }),
   );
+}
+
+class _NoTransitionsBuilder extends PageTransitionsBuilder {
+  const _NoTransitionsBuilder();
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) =>
+      child;
 }

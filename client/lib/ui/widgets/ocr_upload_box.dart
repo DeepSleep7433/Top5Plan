@@ -16,25 +16,30 @@ class OcrUploadBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
       decoration: BoxDecoration(
-        color: AppColors.soft(context).withValues(alpha: 0.22),
+        color: palette.primarySoft.withValues(alpha: 0.22),
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
-          color: AppColors.blue.withValues(alpha: 0.28),
+          color: palette.primary.withValues(alpha: 0.28),
           style: BorderStyle.solid,
         ),
       ),
       child: Column(
         children: [
-          Icon(Icons.cloud_upload_outlined, size: 28, color: AppColors.blue),
+          Icon(Icons.cloud_upload_outlined, size: 24, color: palette.primary),
           const SizedBox(height: 6),
-          const Text('拖入图片到 T5 窗口',
-              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+          const Text(
+            '拖入图片到 T5 窗口',
+            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+          ),
           const SizedBox(height: 2),
-          const Text('或使用下面的按钮选择图片 / 区域截屏',
-              style: TextStyle(fontSize: 10.5, color: AppColors.muted)),
+          Text(
+            '或使用下面的按钮选择图片 / 区域截屏',
+            style: TextStyle(fontSize: 10.5, color: palette.muted),
+          ),
           const SizedBox(height: 10),
           Wrap(
             spacing: 8,

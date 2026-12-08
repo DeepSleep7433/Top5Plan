@@ -729,6 +729,20 @@ class TaskRepository {
     return q.watch();
   }
 
+  Stream<int> watchOpenIssueCount() {
+    return db
+        .customSelect(
+          'SELECT COUNT(*) AS cnt FROM issues WHERE deleted = 0 AND status IN (?, ?)',
+          variables: [
+            Variable.withInt(IssueStatus.thinking.value),
+            Variable.withInt(IssueStatus.queued.value),
+          ],
+          readsFrom: {db.issues},
+        )
+        .watchSingle()
+        .map((row) => row.read<int>('cnt'));
+  }
+
   Future<Issue> createIssue({
     required String title,
     String context = '',
@@ -917,10 +931,13 @@ class TaskRepository {
 
   Future<List<Map<String, Object?>>> focusByTask(DateTime start, DateTime end) {
     return db.customSelect(
-      'SELECT task_id, COALESCE(SUM(effective_seconds),0) AS seconds FROM focus_records '
-      'WHERE deleted=0 AND started_at >= ? AND started_at < ? GROUP BY task_id ORDER BY seconds DESC',
+      'SELECT f.task_id, t.title AS task_title, COALESCE(SUM(f.effective_seconds),0) AS seconds '
+      'FROM focus_records f '
+      'LEFT JOIN tasks t ON t.id = f.task_id AND t.deleted = 0 '
+      'WHERE f.deleted=0 AND f.started_at >= ? AND f.started_at < ? '
+      'GROUP BY f.task_id ORDER BY seconds DESC',
       variables: [Variable.withDateTime(start.toUtc()), Variable.withDateTime(end.toUtc())],
-      readsFrom: {db.focusRecords},
+      readsFrom: {db.focusRecords, db.tasks},
     ).get().then((rows) => rows.map((r) => r.data).toList());
   }
 

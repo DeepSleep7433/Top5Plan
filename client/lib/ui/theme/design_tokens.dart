@@ -1,5 +1,3 @@
-import 'package:flutter/material.dart';
-
 /// Shared compact-professional design tokens. Roll out page by page rather
 /// than rewriting every screen at once.
 class AppSpacing {

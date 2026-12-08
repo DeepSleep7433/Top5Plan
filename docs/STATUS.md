@@ -1,6 +1,18 @@
 # 交付状态
 
-更新时间：2026-11-30（UTC）
+更新时间：2026-12-08（UTC+8）
+
+## v1.14.0 前端架构重构、性能与响应式优化（2026-12-08 代码已升版，安装包待发布）
+
+- 主题系统改造为 `ThemeExtension<T5Palette>` 并缓存 `ThemeData`，移除全局可变色表，接入 `reduceMotion` 与平台自适应触控密度。
+- 新增 `AccountSettingsSyncCoordinator`，将 4 路并发 `GET/PUT /api/v1/settings` 合并为单次拉取与串行合并写回。
+- 新增跨零点定时刷新 `currentDayProvider`、状态栏整分钟叶子时钟、窗口隐藏/离页时暂停后台轮询；壁纸解码限制 `cacheWidth` 并清理孤儿文件；截图与 OCR 释放 `ui.Image` / 临时文件；365 天热力图重写为单 `CustomPaint`。
+- 数据库流全面迁移至 Riverpod `autoDispose.family`，消除专注统计 N+1 查询并改用 `SQL COUNT(*)` 统计未解决问题数。
+- 修复任务周/月历、看板列滚动、搜索防抖、决策/反思回填、问题箱槽位采纳、命令面板键盘导航与失效 context、设置页配对码重试风暴与 OCR 自动保存等交互问题；将 `today` / `tasks` / `review` / `settings` 拆分为子模块并完成 360px 窄屏与 1.5x 字体缩放适配。
+- 移除 `cupertino_icons`，开启 Android R8 压缩与资源裁剪：ARM64 Release APK 构建体积从 74.51 MiB 降至 26.88 MiB；Windows Release 目录 36.59 MiB，WebView/Chromium/CEF 残留为 0。
+- `t5plan.com` 官网（`landing/`）完成组件化拆分、首屏 SSR 静态预渲染、WCAG AA 对比度与无障碍精修、SVG favicon 与 `portal.html` 可见性降频，并已同步部署至 Cloudflare Pages（因 HK 尚未上传 1.14.0 安装包，线上下载直链保持指向 HK 当前可访问的 `v1.13.1` 产物，避免 404）。
+- 已实测通过：`flutter test --no-pub` 51 项全部通过、`flutter analyze --no-pub` 修改文件 0 error/0 warning、Windows Release 与 Android ARM64 Release APK 构建、`landing` 构建预渲染与 `python tools/security-audit.py`。
+- 未执行/待后续发布：Windows `1.14.0+17` Inno Setup 打包与覆盖安装/5 分钟 Private Bytes 实测、Android 真机安装与 R8 裁剪后 ML Kit/WorkManager 实测、HK `publish-hk.ps1` 上传与更新公告推送。
 
 ## v1.13.1 表单与图标比例统一（2026-12-01 实测）
 

@@ -80,7 +80,7 @@ class LocalFocusNotifier extends Notifier<LocalFocusState> {
       running: true,
       taskId: taskId,
       label: label,
-      targetSeconds: (targetMinutes ?? prefs.focusMinutes) * 60,
+      targetSeconds: (targetMinutes ?? prefs.focusMinutes).clamp(1, 240) * 60,
       sessionStartedAt: DateTime.now().toUtc(),
     );
     _ticker = Timer.periodic(const Duration(milliseconds: 500), (_) => _tick());
@@ -116,6 +116,7 @@ class LocalFocusNotifier extends Notifier<LocalFocusState> {
             endedAt: end,
             focusedDurationSeconds: elapsed,
           );
+      ref.invalidate(rangeDetailProvider);
       if (completed) {
         unawaited(ref
             .read(gamificationProvider.notifier)
@@ -141,6 +142,7 @@ class LocalFocusNotifier extends Notifier<LocalFocusState> {
       unawaited(end(completed: true));
       return;
     }
+    if (elapsed == state.elapsedSeconds) return;
     state = state.copyWith(elapsedSeconds: elapsed);
   }
 }
@@ -149,4 +151,3 @@ final localFocusProvider = NotifierProvider<LocalFocusNotifier, LocalFocusState>
   LocalFocusNotifier.new,
   name: 'localFocus',
 );
-

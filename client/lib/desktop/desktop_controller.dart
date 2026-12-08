@@ -80,6 +80,7 @@ class DesktopController with WindowListener, TrayListener {
         final visible = await windowManager.isVisible();
         if (visible != _lastVisible) {
           _lastVisible = visible;
+          ref.read(appWindowVisibleProvider.notifier).setVisible(visible);
           ref.read(syncServiceProvider).setBackgroundMode(!visible);
         }
       } catch (_) {}
@@ -145,11 +146,14 @@ class DesktopController with WindowListener, TrayListener {
     if (await windowManager.isMinimized()) await windowManager.restore();
     await windowManager.show();
     await windowManager.focus();
+    _lastVisible = true;
+    ref.read(appWindowVisibleProvider.notifier).setVisible(true);
     ref.read(syncServiceProvider).setBackgroundMode(false);
   }
 
   Future<void> _quit() async {
     _quitting = true;
+    _visibilityTimer?.cancel();
     await trayManager.destroy();
     await hotKeyManager.unregisterAll();
     await windowManager.destroy();
@@ -264,6 +268,8 @@ class DesktopController with WindowListener, TrayListener {
   @override
   void onWindowClose() {
     if (_quitting) return;
+    _lastVisible = false;
+    ref.read(appWindowVisibleProvider.notifier).setVisible(false);
     unawaited(windowManager.hide());
     ref.read(syncServiceProvider).setBackgroundMode(true);
   }

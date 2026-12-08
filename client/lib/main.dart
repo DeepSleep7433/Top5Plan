@@ -10,7 +10,6 @@ import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
 import 'core/api/api_client.dart';
-import 'core/appearance/window_theme.dart';
 import 'core/db/database.dart';
 import 'core/db/repository.dart';
 import 'core/export/export_service.dart';
@@ -148,21 +147,20 @@ class _T5AppState extends ConsumerState<T5App> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final mode = ref.watch(themeModeProvider);
     final preset = ref.watch(colorPresetProvider);
-    final platformBrightness =
-        WidgetsBinding.instance.platformDispatcher.platformBrightness;
-    final brightness = switch (mode) {
-      ThemeMode.dark => Brightness.dark,
-      ThemeMode.light => Brightness.light,
-      ThemeMode.system => platformBrightness,
-    };
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      WindowThemeService.apply(brightness, preset);
-    });
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
     return MaterialApp(
       title: 'T5 决策与待办',
       debugShowCheckedModeBanner: false,
-      theme: buildAppTheme(Brightness.light, preset: preset),
-      darkTheme: buildAppTheme(Brightness.dark, preset: preset),
+      theme: buildAppTheme(
+        Brightness.light,
+        preset: preset,
+        reduceMotion: reduceMotion,
+      ),
+      darkTheme: buildAppTheme(
+        Brightness.dark,
+        preset: preset,
+        reduceMotion: reduceMotion,
+      ),
       themeMode: mode,
       locale: const Locale('zh', 'CN'),
       supportedLocales: const [Locale('zh', 'CN'), Locale('en', 'US')],

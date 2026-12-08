@@ -24,7 +24,11 @@ Future<void> openTaskEditor(
         insetPadding: EdgeInsets.symmetric(horizontal: size.width > 700 ? 40 : 10),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 680, maxHeight: 760),
-          child: TaskEditor(task: task, initialDueDate: initialDueDate, parentId: parentId),
+          child: TaskEditor(
+            task: task,
+            initialDueDate: initialDueDate,
+            parentId: parentId,
+          ),
         ),
       );
     },
@@ -55,7 +59,6 @@ class _TaskEditorState extends ConsumerState<TaskEditor> {
   Set<String> _tagIds = {};
   List<Task> _subtasks = [];
   bool _saving = false;
-  bool _initializedTags = false;
 
   bool get isNew => widget.task == null;
 
@@ -73,7 +76,10 @@ class _TaskEditorState extends ConsumerState<TaskEditor> {
     _dueTime = t?.dueTime;
     _reminderAt = t?.reminderAt;
     _recurrence = t?.recurrence;
-    if (t != null) _loadSubtasks(t.id);
+    if (t != null) {
+      _loadSubtasks(t.id);
+      _loadTags(t.id);
+    }
   }
 
   @override
@@ -93,18 +99,22 @@ class _TaskEditorState extends ConsumerState<TaskEditor> {
     final rows = await ref.read(taskRepositoryProvider).tagsForTask(id);
     if (mounted) {
       setState(() => _tagIds = rows.map((e) => e.tagId).toSet());
-      _initializedTags = true;
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    if (widget.task != null && !_initializedTags) {
-      _initializedTags = true;
-      Future.microtask(() => _loadTags(widget.task!.id));
-    }
+    final palette = context.palette;
+    final clock = ref.watch(clockProvider);
     final lists = ref.watch(listsProvider).value ?? [];
     final tags = ref.watch(tagsProvider).value ?? [];
+    final safeListId =
+        _listId != null && lists.any((l) => l.id == _listId) ? _listId : null;
+    const validRecurrences = {'daily', 'weekly', 'monthly'};
+    final safeRecurrence =
+        _recurrence != null && validRecurrences.contains(_recurrence)
+            ? _recurrence
+            : null;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -113,15 +123,17 @@ class _TaskEditorState extends ConsumerState<TaskEditor> {
           child: Row(
             children: [
               Expanded(
-                child: Text(isNew ? '新建待办' : '编辑待办',
-                    style: Theme.of(context).textTheme.titleLarge),
+                child: Text(
+                  isNew ? '新建待办' : '编辑待办',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
               ),
               if (!isNew)
                 TextButton.icon(
                   onPressed: _saving ? null : _delete,
                   icon: const Icon(Icons.delete_outline, size: 17),
                   label: const Text('删除'),
-                  style: TextButton.styleFrom(foregroundColor: AppColors.danger),
+                  style: TextButton.styleFrom(foregroundColor: palette.dangerFg),
                 ),
               IconButton(
                 onPressed: () => Navigator.pop(context),
@@ -183,15 +195,18 @@ class _TaskEditorState extends ConsumerState<TaskEditor> {
                   children: [
                     Expanded(
                       child: DropdownButtonFormField<String?>(
-                        initialValue: _listId,
+                        key: ValueKey('list-$safeListId-${lists.length}'),
+                        initialValue: safeListId,
                         decoration: const InputDecoration(
                           labelText: '清单',
                           prefixIcon: Icon(Icons.inbox_outlined, size: 18),
                         ),
                         items: [
-                          const DropdownMenuItem<String?>(value: null, child: Text('无清单')),
+                          const DropdownMenuItem<String?>(
+                              value: null, child: Text('无清单')),
                           for (final l in lists)
-                            DropdownMenuItem<String?>(value: l.id, child: Text(l.name)),
+                            DropdownMenuItem<String?>(
+                                value: l.id, child: Text(l.name)),
                         ],
                         onChanged: (v) => setState(() => _listId = v),
                       ),
@@ -199,16 +214,21 @@ class _TaskEditorState extends ConsumerState<TaskEditor> {
                     const SizedBox(width: 10),
                     Expanded(
                       child: DropdownButtonFormField<String?>(
-                        initialValue: _recurrence,
+                        key: ValueKey('recurrence-$safeRecurrence'),
+                        initialValue: safeRecurrence,
                         decoration: const InputDecoration(
                           labelText: '重复',
                           prefixIcon: Icon(Icons.repeat, size: 18),
                         ),
                         items: const [
-                          DropdownMenuItem<String?>(value: null, child: Text('不重复')),
-                          DropdownMenuItem<String?>(value: 'daily', child: Text('每天')),
-                          DropdownMenuItem<String?>(value: 'weekly', child: Text('每周')),
-                          DropdownMenuItem<String?>(value: 'monthly', child: Text('每月')),
+                          DropdownMenuItem<String?>(
+                              value: null, child: Text('不重复')),
+                          DropdownMenuItem<String?>(
+                              value: 'daily', child: Text('每天')),
+                          DropdownMenuItem<String?>(
+                              value: 'weekly', child: Text('每周')),
+                          DropdownMenuItem<String?>(
+                              value: 'monthly', child: Text('每月')),
                         ],
                         onChanged: (v) => setState(() => _recurrence = v),
                       ),
@@ -222,7 +242,10 @@ class _TaskEditorState extends ConsumerState<TaskEditor> {
                     children: [
                       _FieldRow(
                         icon: Icons.event_outlined,
-                        label: _dueDate == null ? '截止日期' : friendlyDate(_dueDate, withWeekday: true),
+                        label: _dueDate == null
+                            ? '截止日期'
+                            : friendlyDate(_dueDate,
+                                withWeekday: true, clock: clock),
                         onTap: _pickDueDate,
                         trailing: _dueDate == null
                             ? null
@@ -253,7 +276,8 @@ class _TaskEditorState extends ConsumerState<TaskEditor> {
                         trailing: _reminderAt == null
                             ? null
                             : IconButton(
-                                onPressed: () => setState(() => _reminderAt = null),
+                                onPressed: () =>
+                                    setState(() => _reminderAt = null),
                                 icon: const Icon(Icons.close, size: 16),
                               ),
                       ),
@@ -295,16 +319,19 @@ class _TaskEditorState extends ConsumerState<TaskEditor> {
                           TaskCheck(
                             done: child.status == TaskStatus.done.value,
                             onChanged: (v) async {
-                              await ref
-                                  .read(taskRepositoryProvider)
-                                  .setTaskStatus(child.id, (v ?? false) ? TaskStatus.done : TaskStatus.todo);
+                              await ref.read(taskRepositoryProvider).setTaskStatus(
+                                    child.id,
+                                    (v ?? false) ? TaskStatus.done : TaskStatus.todo,
+                                  );
                               await _loadSubtasks(widget.task!.id);
                             },
                           ),
                           Expanded(child: Text(child.title)),
                           IconButton(
                             onPressed: () async {
-                              await ref.read(taskRepositoryProvider).deleteTaskGroup(child.id);
+                              await ref
+                                  .read(taskRepositoryProvider)
+                                  .deleteTaskGroup(child.id);
                               await _loadSubtasks(widget.task!.id);
                             },
                             icon: const Icon(Icons.close, size: 16),
@@ -322,7 +349,10 @@ class _TaskEditorState extends ConsumerState<TaskEditor> {
                         ),
                       ),
                       const SizedBox(width: 6),
-                      IconButton(onPressed: _addSubtask, icon: const Icon(Icons.add)),
+                      IconButton(
+                        onPressed: _addSubtask,
+                        icon: const Icon(Icons.add),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 12),
@@ -346,7 +376,10 @@ class _TaskEditorState extends ConsumerState<TaskEditor> {
                 onPressed: _saving ? null : _save,
                 child: _saving
                     ? const SizedBox(
-                        width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
                     : Text(isNew ? '添加' : '保存'),
               ),
             ],
@@ -369,14 +402,16 @@ class _TaskEditorState extends ConsumerState<TaskEditor> {
   }
 
   Future<void> _pickDueDate() async {
-    final initial = _dueDate == null ? DateTime.now() : DateTime.tryParse(_dueDate!) ?? DateTime.now();
+    final initial = _dueDate == null
+        ? DateTime.now()
+        : DateTime.tryParse(_dueDate!) ?? DateTime.now();
     final picked = await showDatePicker(
       context: context,
       initialDate: initial,
       firstDate: DateTime(2000),
       lastDate: DateTime(2100),
     );
-    if (picked != null) {
+    if (picked != null && mounted) {
       setState(() => _dueDate = businessDateOf(picked));
     }
   }
@@ -389,13 +424,14 @@ class _TaskEditorState extends ConsumerState<TaskEditor> {
             minute: int.parse(_dueTime!.split(':')[1]),
           );
     final picked = await showTimePicker(context: context, initialTime: initial);
-    if (picked != null) {
+    if (picked != null && mounted) {
       setState(() {
         _dueTime =
             '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}';
         if (_reminderAt == null && _dueDate != null) {
           final d = DateTime.parse(_dueDate!);
-          _reminderAt = DateTime(d.year, d.month, d.day, picked.hour, picked.minute).toUtc();
+          _reminderAt =
+              DateTime(d.year, d.month, d.day, picked.hour, picked.minute).toUtc();
         }
       });
     }
@@ -410,14 +446,15 @@ class _TaskEditorState extends ConsumerState<TaskEditor> {
       firstDate: DateTime(now.year - 1),
       lastDate: DateTime(now.year + 5),
     );
-    if (date == null) return;
+    if (date == null || !mounted) return;
     final time = await showTimePicker(
       context: context,
       initialTime: TimeOfDay.fromDateTime(initial),
     );
-    if (time == null) return;
+    if (time == null || !mounted) return;
     setState(() {
-      _reminderAt = DateTime(date.year, date.month, date.day, time.hour, time.minute).toUtc();
+      _reminderAt =
+          DateTime(date.year, date.month, date.day, time.hour, time.minute).toUtc();
     });
   }
 
@@ -481,8 +518,14 @@ class _TaskEditorState extends ConsumerState<TaskEditor> {
         title: const Text('移到回收站？'),
         content: const Text('父任务和子任务会作为一个可恢复的操作一起删除。'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('取消')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('删除')),
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('删除'),
+          ),
         ],
       ),
     );
@@ -513,10 +556,10 @@ class _FieldRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 7),
         child: Row(
           children: [
-            Icon(icon, size: 18, color: AppColors.muted),
+            Icon(icon, size: 18, color: context.palette.muted),
             const SizedBox(width: 9),
             Expanded(child: Text(label, style: const TextStyle(fontSize: 13))),
-            if (trailing != null) trailing!,
+            ?trailing,
           ],
         ),
       ),

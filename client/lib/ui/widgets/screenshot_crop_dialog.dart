@@ -51,6 +51,7 @@ class ScreenshotCropDialog extends StatefulWidget {
 
 class _ScreenshotCropDialogState extends State<ScreenshotCropDialog> {
   final _focusNode = FocusNode();
+  ui.Image? _image;
   Size? _imageSize;
   Offset? _start;
   Offset? _current;
@@ -58,31 +59,47 @@ class _ScreenshotCropDialogState extends State<ScreenshotCropDialog> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _focusNode.requestFocus());
-    _loadSize();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _focusNode.requestFocus();
+    });
+    _loadImage();
   }
 
-  Future<void> _loadSize() async {
-    final bytes = await File(widget.path).readAsBytes();
-    final codec = await ui.instantiateImageCodec(bytes);
-    final frame = await codec.getNextFrame();
-    if (mounted) {
-      setState(() => _imageSize = Size(
-            frame.image.width.toDouble(),
-            frame.image.height.toDouble(),
-          ));
-      frame.image.dispose();
+  Future<void> _loadImage() async {
+    ui.Codec? codec;
+    try {
+      final bytes = await File(widget.path).readAsBytes();
+      codec = await ui.instantiateImageCodec(bytes);
+      final frame = await codec.getNextFrame();
+      if (!mounted) {
+        frame.image.dispose();
+        return;
+      }
+      setState(() {
+        _image = frame.image;
+        _imageSize = Size(
+          frame.image.width.toDouble(),
+          frame.image.height.toDouble(),
+        );
+      });
+    } catch (_) {
+      if (mounted) Navigator.pop(context);
+    } finally {
+      codec?.dispose();
     }
   }
 
   @override
   void dispose() {
+    _image?.dispose();
+    _image = null;
     _focusNode.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final accent = context.palette.primary;
     return Material(
       color: Colors.black,
       child: KeyboardListener(
@@ -96,12 +113,13 @@ class _ScreenshotCropDialogState extends State<ScreenshotCropDialog> {
         child: Stack(
           children: [
             Positioned.fill(
-              child: _imageSize == null
+              child: _image == null || _imageSize == null
                   ? const Center(child: CircularProgressIndicator(strokeWidth: 2))
                   : LayoutBuilder(
                       builder: (context, constraints) {
                         final imageSize = _imageSize!;
-                        final display = screenshotDisplayRect(constraints.biggest, imageSize);
+                        final display =
+                            screenshotDisplayRect(constraints.biggest, imageSize);
                         final selection = _selectionRect();
                         return GestureDetector(
                           behavior: HitTestBehavior.opaque,
@@ -128,11 +146,18 @@ class _ScreenshotCropDialogState extends State<ScreenshotCropDialog> {
                             children: [
                               Positioned.fromRect(
                                 rect: display,
-                                child: Image.file(File(widget.path), fit: BoxFit.fill),
+                                child: RawImage(
+                                  image: _image,
+                                  fit: BoxFit.fill,
+                                  filterQuality: FilterQuality.medium,
+                                ),
                               ),
                               Positioned.fill(
                                 child: CustomPaint(
-                                  painter: _CropOverlayPainter(selection: selection),
+                                  painter: _CropOverlayPainter(
+                                    selection: selection,
+                                    accent: accent,
+                                  ),
                                 ),
                               ),
                             ],
@@ -176,12 +201,15 @@ class _ScreenshotCropDialogState extends State<ScreenshotCropDialog> {
       math.max(a.dy, b.dy),
     );
   }
-
 }
 
 class _CropOverlayPainter extends CustomPainter {
-  const _CropOverlayPainter({required this.selection});
+  const _CropOverlayPainter({
+    required this.selection,
+    required this.accent,
+  });
   final Rect? selection;
+  final Color accent;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -192,15 +220,21 @@ class _CropOverlayPainter extends CustomPainter {
       return;
     }
     canvas.drawRect(Rect.fromLTWH(0, 0, size.width, rect.top), overlay);
-    canvas.drawRect(Rect.fromLTWH(0, rect.bottom, size.width, size.height - rect.bottom), overlay);
+    canvas.drawRect(
+      Rect.fromLTWH(0, rect.bottom, size.width, size.height - rect.bottom),
+      overlay,
+    );
     canvas.drawRect(Rect.fromLTWH(0, rect.top, rect.left, rect.height), overlay);
-    canvas.drawRect(Rect.fromLTWH(rect.right, rect.top, size.width - rect.right, rect.height), overlay);
+    canvas.drawRect(
+      Rect.fromLTWH(rect.right, rect.top, size.width - rect.right, rect.height),
+      overlay,
+    );
     final border = Paint()
-      ..color = AppColors.blue
+      ..color = accent
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.5;
     canvas.drawRect(rect, border);
-    final handle = Paint()..color = AppColors.blue;
+    final handle = Paint()..color = accent;
     for (final p in [rect.topLeft, rect.topRight, rect.bottomLeft, rect.bottomRight]) {
       canvas.drawCircle(p, 3.5, handle);
     }
@@ -208,5 +242,5 @@ class _CropOverlayPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _CropOverlayPainter oldDelegate) =>
-      oldDelegate.selection != selection;
+      oldDelegate.selection != selection || oldDelegate.accent != accent;
 }

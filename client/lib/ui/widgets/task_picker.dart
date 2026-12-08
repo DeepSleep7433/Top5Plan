@@ -38,11 +38,17 @@ class _TaskPickerDialogState extends ConsumerState<TaskPickerDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final stream = ref.watch(taskRepositoryProvider).watchAllTasks(
-          search: _query,
-          includeDone: false,
-          limit: 100,
-        );
+    final clock = ref.watch(clockProvider);
+    final tasksAsync = ref.watch(
+      tasksQueryProvider((
+        search: _query,
+        status: null,
+        listId: null,
+        limit: 100,
+        includeDone: false,
+        trash: false,
+      )),
+    );
     return Dialog(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 560, maxHeight: 620),
@@ -53,7 +59,8 @@ class _TaskPickerDialogState extends ConsumerState<TaskPickerDialog> {
               child: Row(
                 children: [
                   Expanded(
-                    child: Text(widget.title, style: Theme.of(context).textTheme.titleMedium),
+                    child: Text(widget.title,
+                        style: Theme.of(context).textTheme.titleMedium),
                   ),
                   IconButton(
                     onPressed: () => Navigator.pop(context),
@@ -81,10 +88,15 @@ class _TaskPickerDialogState extends ConsumerState<TaskPickerDialog> {
             ),
             const SizedBox(height: 8),
             Expanded(
-              child: StreamBuilder<List<Task>>(
-                stream: stream,
-                builder: (context, snapshot) {
-                  final tasks = snapshot.data ?? [];
+              child: tasksAsync.when(
+                loading: () =>
+                    const Center(child: CircularProgressIndicator(strokeWidth: 2)),
+                error: (e, _) => EmptyState(
+                  icon: Icons.error_outline,
+                  title: '加载失败',
+                  message: e.toString(),
+                ),
+                data: (tasks) {
                   if (tasks.isEmpty) {
                     return const EmptyState(
                       icon: Icons.task_alt,
@@ -100,10 +112,12 @@ class _TaskPickerDialogState extends ConsumerState<TaskPickerDialog> {
                       return ListTile(
                         dense: true,
                         leading: PriorityDot(TaskPriority.fromValue(t.priority)),
-                        title: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                        title: Text(t.title,
+                            maxLines: 1, overflow: TextOverflow.ellipsis),
                         subtitle: Text(
                           [
-                            if (t.dueDate != null) friendlyDate(t.dueDate),
+                            if (t.dueDate != null)
+                              friendlyDate(t.dueDate, clock: clock),
                             TaskStatus.fromValue(t.status).label,
                           ].join(' · '),
                           style: const TextStyle(fontSize: 11),
@@ -130,11 +144,15 @@ Future<void> completeTaskWithPrompt(
   final repo = ref.read(taskRepositoryProvider);
   if (task.status == TaskStatus.done.value) {
     await repo.setTaskStatus(task.id, TaskStatus.todo);
+    ref.invalidate(rangeDetailProvider);
+    ref.invalidate(completionHeatmapProvider);
     return;
   }
   final hasIncomplete = await repo.hasIncompleteSubtasks(task.id);
   if (!hasIncomplete) {
     await repo.setTaskStatus(task.id, TaskStatus.done);
+    ref.invalidate(rangeDetailProvider);
+    ref.invalidate(completionHeatmapProvider);
     final unlocked = await ref
         .read(gamificationProvider.notifier)
         .record(GamificationEventType.taskCompleted, entityId: task.id);
@@ -150,13 +168,21 @@ Future<void> completeTaskWithPrompt(
       title: const Text('还有未完成的子任务'),
       content: const Text('要一并完成所有子任务吗？取消则本次不改变状态。'),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('取消')),
-        FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('一并完成')),
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('取消'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, true),
+          child: const Text('一并完成'),
+        ),
       ],
     ),
   );
   if (ok == true) {
     await repo.setTaskStatus(task.id, TaskStatus.done, completeChildren: true);
+    ref.invalidate(rangeDetailProvider);
+    ref.invalidate(completionHeatmapProvider);
     final unlocked = await ref
         .read(gamificationProvider.notifier)
         .record(GamificationEventType.taskCompleted, entityId: task.id);

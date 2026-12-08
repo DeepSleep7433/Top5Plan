@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 import 'package:uuid/uuid.dart';
 
 import 'appearance/appearance.dart';
@@ -14,11 +16,57 @@ import 'export/export_service.dart';
 import 'gamification/gamification.dart';
 import 'workflow/workflow_step.dart';
 import 'notifications/reminder_service.dart';
+import 'settings/account_settings_coordinator.dart';
 import 'settings/preferences.dart';
 import 'sync/sync_service.dart';
 import 'time/account_clock.dart';
 
 final appPreferencesProvider = Provider<AppPreferences>((ref) => throw UnimplementedError());
+
+final accountSettingsCoordinatorProvider = Provider<AccountSettingsSyncCoordinator>((ref) {
+  final coordinator = AccountSettingsSyncCoordinator(
+    prefsReader: () => ref.read(appPreferencesProvider),
+    apiReader: () => ref.read(apiClientProvider),
+    reconcilers: () => [
+      ref.read(workflowStepsProvider.notifier).reconcileRemote,
+      ref.read(gamificationProvider.notifier).reconcileRemote,
+      ref.read(taskOrderProvider.notifier).reconcileRemote,
+      ref.read(appearanceProvider.notifier).reconcileRemote,
+    ],
+  );
+  ref.onDispose(coordinator.dispose);
+  return coordinator;
+});
+
+class AppWindowVisibleNotifier extends Notifier<bool> {
+  @override
+  bool build() => true;
+
+  void setVisible(bool visible) {
+    if (state != visible) state = visible;
+  }
+}
+
+final appWindowVisibleProvider =
+    NotifierProvider<AppWindowVisibleNotifier, bool>(
+  AppWindowVisibleNotifier.new,
+  name: 'appWindowVisible',
+);
+
+class ActiveTabIndexNotifier extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  void setIndex(int index) {
+    if (state != index) state = index;
+  }
+}
+
+final activeTabIndexProvider =
+    NotifierProvider<ActiveTabIndexNotifier, int>(
+  ActiveTabIndexNotifier.new,
+  name: 'activeTabIndex',
+);
 
 class AppearanceState {
   const AppearanceState({
@@ -35,22 +83,18 @@ class AppearanceState {
 }
 
 class AppearanceNotifier extends Notifier<AppearanceState> {
-  Timer? _pushTimer;
-  bool _pushing = false;
-  bool _pendingPush = false;
   static const _pages = ['today', 'tasks', 'issues', 'review', 'focus', 'settings'];
 
   @override
   AppearanceState build() {
-    ref.onDispose(() => _pushTimer?.cancel());
     final prefs = ref.read(appPreferencesProvider);
     return AppearanceState(
       themeMode: _modeFromString(prefs.themeMode),
       preset: AppColorPreset.fromName(prefs.colorPreset),
-      pageThemes: {
+      pageThemes: Map.unmodifiable({
         for (final e in prefs.pageThemeModes.entries)
           e.key: _optionalModeFromString(e.value),
-      },
+      }),
       updatedAt: prefs.appearanceUpdatedAt,
     );
   }
@@ -80,7 +124,17 @@ class AppearanceNotifier extends Notifier<AppearanceState> {
     return null;
   }
 
-  void _save(AppearanceState next) {
+  Map<String, dynamic> _serializeLocal(AppearanceState value) => {
+        'theme_mode': _modeName(value.themeMode),
+        'color_preset': value.preset.name,
+        'page_theme_modes': {
+          for (final e in value.pageThemes.entries)
+            if (e.value != null) e.key: _modeName(e.value!),
+        },
+        'updated_at': value.updatedAt,
+      };
+
+  void _applyLocal(AppearanceState next, {required bool scheduleRemotePush}) {
     final prefs = ref.read(appPreferencesProvider);
     prefs.themeMode = _modeName(next.themeMode);
     prefs.colorPreset = next.preset.name;
@@ -90,28 +144,38 @@ class AppearanceNotifier extends Notifier<AppearanceState> {
     }
     prefs.appearanceUpdatedAt = next.updatedAt;
     state = next;
-    _pushTimer?.cancel();
-    _pushTimer = Timer(const Duration(milliseconds: 600), () {
-      unawaited(pushToServer());
-    });
+    final platform = _platformKey;
+    if (scheduleRemotePush && platform != null) {
+      ref.read(accountSettingsCoordinatorProvider).schedulePatch(
+            'appearances',
+            () => {platform: _serializeLocal(state)},
+            delay: const Duration(milliseconds: 600),
+          );
+    }
   }
 
   void setThemeMode(ThemeMode mode) {
-    _save(AppearanceState(
-      themeMode: mode,
-      preset: state.preset,
-      pageThemes: state.pageThemes,
-      updatedAt: DateTime.now().millisecondsSinceEpoch,
-    ));
+    _applyLocal(
+      AppearanceState(
+        themeMode: mode,
+        preset: state.preset,
+        pageThemes: state.pageThemes,
+        updatedAt: DateTime.now().millisecondsSinceEpoch,
+      ),
+      scheduleRemotePush: true,
+    );
   }
 
   void setPreset(AppColorPreset preset) {
-    _save(AppearanceState(
-      themeMode: state.themeMode,
-      preset: preset,
-      pageThemes: state.pageThemes,
-      updatedAt: DateTime.now().millisecondsSinceEpoch,
-    ));
+    _applyLocal(
+      AppearanceState(
+        themeMode: state.themeMode,
+        preset: preset,
+        pageThemes: state.pageThemes,
+        updatedAt: DateTime.now().millisecondsSinceEpoch,
+      ),
+      scheduleRemotePush: true,
+    );
   }
 
   void setPage(String page, String value) {
@@ -122,93 +186,61 @@ class AppearanceNotifier extends Notifier<AppearanceState> {
     } else {
       pageThemes[page] = mode;
     }
-    _save(AppearanceState(
-      themeMode: state.themeMode,
-      preset: state.preset,
-      pageThemes: pageThemes,
-      updatedAt: DateTime.now().millisecondsSinceEpoch,
-    ));
+    _applyLocal(
+      AppearanceState(
+        themeMode: state.themeMode,
+        preset: state.preset,
+        pageThemes: Map.unmodifiable(pageThemes),
+        updatedAt: DateTime.now().millisecondsSinceEpoch,
+      ),
+      scheduleRemotePush: true,
+    );
   }
 
-  Future<void> pullFromServer() async {
+  Map<String, dynamic>? reconcileRemote(Map<String, dynamic> remoteSettings) {
     final platform = _platformKey;
-    if (platform == null) return;
-    final prefs = ref.read(appPreferencesProvider);
-    final token = await prefs.readToken();
-    if (token == null || token.isEmpty) return;
-    try {
-      final remote = await ref.read(apiClientProvider).getSettings();
-      final appearances = (remote['settings'] as Map?)?['appearances'];
-      final raw = appearances is Map ? appearances[platform] : null;
-      if (raw is! Map) {
-        await pushToServer(remote: remote);
-        return;
+    if (platform == null) return null;
+    final appearances = remoteSettings['appearances'];
+    final raw = appearances is Map ? appearances[platform] : null;
+    if (raw is! Map) {
+      return {'appearances': {platform: _serializeLocal(state)}};
+    }
+    final serverUpdatedAt = (raw['updated_at'] as num?)?.toInt() ?? 0;
+    if (serverUpdatedAt <= state.updatedAt) {
+      if (state.updatedAt > serverUpdatedAt) {
+        return {'appearances': {platform: _serializeLocal(state)}};
       }
-      final serverUpdatedAt = (raw['updated_at'] as num?)?.toInt() ?? 0;
-      if (serverUpdatedAt <= state.updatedAt) {
-        if (state.updatedAt > serverUpdatedAt) await pushToServer(remote: remote);
-        return;
-      }
-      final pageModesRaw = raw['page_theme_modes'] as Map? ?? const {};
-      final pageThemes = <String, ThemeMode?>{};
-      for (final page in _pages) {
-        final value = pageModesRaw[page]?.toString();
-        if (value != null) pageThemes[page] = _optionalModeFromString(value);
-      }
-      final next = AppearanceState(
+      return null;
+    }
+    final pageModesRaw = raw['page_theme_modes'] as Map? ?? const {};
+    final pageThemes = <String, ThemeMode?>{};
+    for (final page in _pages) {
+      final value = pageModesRaw[page]?.toString();
+      if (value != null) pageThemes[page] = _optionalModeFromString(value);
+    }
+    _applyLocal(
+      AppearanceState(
         themeMode: _modeFromString(raw['theme_mode']?.toString() ?? 'system'),
         preset: AppColorPreset.fromName(raw['color_preset']?.toString()),
-        pageThemes: pageThemes,
+        pageThemes: Map.unmodifiable(pageThemes),
         updatedAt: serverUpdatedAt,
-      );
-      _save(next);
-      _pushTimer?.cancel();
-    } catch (_) {
-      // Local appearance remains usable; next change or pull retries.
-    }
+      ),
+      scheduleRemotePush: false,
+    );
+    return null;
   }
 
-  Future<void> pushToServer({Map<String, dynamic>? remote}) async {
+  Future<void> pullFromServer() =>
+      ref.read(accountSettingsCoordinatorProvider).pullAll();
+
+  Future<void> pushToServer({Map<String, dynamic>? remote}) {
     final platform = _platformKey;
-    if (platform == null) return;
-    if (_pushing) {
-      _pendingPush = true;
-      return;
-    }
-    final prefs = ref.read(appPreferencesProvider);
-    final token = await prefs.readToken();
-    if (token == null || token.isEmpty) return;
-    _pushing = true;
-    try {
-      remote ??= await ref.read(apiClientProvider).getSettings();
-      final existing = (remote['settings'] as Map?) ?? const {};
-      final settings = Map<String, dynamic>.from(existing);
-      final appearances = Map<String, dynamic>.from(
-        settings['appearances'] is Map ? settings['appearances'] as Map : const {},
-      );
-      appearances[platform] = {
-        'theme_mode': _modeName(state.themeMode),
-        'color_preset': state.preset.name,
-        'page_theme_modes': {
-          for (final e in state.pageThemes.entries)
-            if (e.value != null) e.key: _modeName(e.value!),
-        },
-        'updated_at': state.updatedAt,
-      };
-      settings['appearances'] = appearances;
-      await ref.read(apiClientProvider).putSettings(
-            remote['timezone']?.toString() ?? prefs.timezone,
-            settings,
-          );
-    } catch (_) {
-      // The next change or pull retries.
-    } finally {
-      _pushing = false;
-      if (_pendingPush) {
-        _pendingPush = false;
-        unawaited(pushToServer());
-      }
-    }
+    if (platform == null) return Future.value();
+    return ref.read(accountSettingsCoordinatorProvider).pushPatch(
+          'appearances',
+          () => {platform: _serializeLocal(state)},
+          remote: remote,
+        );
   }
 }
 
@@ -219,54 +251,139 @@ final appearanceProvider =
 );
 
 final colorPresetProvider = Provider<AppColorPreset>(
-  (ref) => ref.watch(appearanceProvider).preset,
+  (ref) => ref.watch(appearanceProvider.select((s) => s.preset)),
 );
 final themeModeProvider = Provider<ThemeMode>(
-  (ref) => ref.watch(appearanceProvider).themeMode,
+  (ref) => ref.watch(appearanceProvider.select((s) => s.themeMode)),
 );
 final pageThemeProvider = Provider<Map<String, ThemeMode?>>(
-  (ref) => ref.watch(appearanceProvider).pageThemes,
+  (ref) => ref.watch(appearanceProvider.select((s) => s.pageThemes)),
 );
 
 class WallpaperState {
-  const WallpaperState({this.globalPath = '', this.pagePaths = const {}});
+  const WallpaperState({
+    this.globalPath = '',
+    this.pagePaths = const {},
+    this.validPaths = const {},
+  });
+
   final String globalPath;
   final Map<String, String> pagePaths;
+  final Set<String> validPaths;
 
   String pathFor(String page) => pagePaths[page] ?? globalPath;
+
+  String? validPathFor(String page) {
+    final candidate = pathFor(page);
+    if (candidate.isEmpty) return null;
+    return validPaths.contains(candidate) ? candidate : null;
+  }
+
+  Set<String> get referencedPaths => {
+        if (globalPath.isNotEmpty) globalPath,
+        ...pagePaths.values.where((v) => v.isNotEmpty),
+      };
 }
 
 class WallpaperNotifier extends Notifier<WallpaperState> {
   @override
   WallpaperState build() {
     final prefs = ref.read(appPreferencesProvider);
-    return WallpaperState(
+    final initial = WallpaperState(
       globalPath: prefs.wallpaperGlobal,
-      pagePaths: prefs.wallpaperPages,
+      pagePaths: Map.unmodifiable(prefs.wallpaperPages),
+    );
+    if (initial.referencedPaths.isNotEmpty) {
+      unawaited(_verifyPaths(initial.referencedPaths));
+    }
+    return initial;
+  }
+
+  Future<void> _verifyPaths(Set<String> paths) async {
+    final verified = <String>{};
+    for (final path in paths) {
+      try {
+        if (await File(path).exists()) {
+          verified.add(path);
+        }
+      } catch (_) {}
+    }
+    if (!ref.mounted) return;
+    state = WallpaperState(
+      globalPath: state.globalPath,
+      pagePaths: state.pagePaths,
+      validPaths: Set.unmodifiable(verified),
     );
   }
 
   void setGlobal(String path) {
+    final previous = state.referencedPaths;
     final prefs = ref.read(appPreferencesProvider);
     prefs.wallpaperGlobal = path;
+    final nextValid = {...state.validPaths};
+    if (path.isNotEmpty) nextValid.add(path);
     state = WallpaperState(
       globalPath: prefs.wallpaperGlobal,
-      pagePaths: prefs.wallpaperPages,
+      pagePaths: Map.unmodifiable(prefs.wallpaperPages),
+      validPaths: Set.unmodifiable(nextValid),
     );
+    unawaited(_cleanupRemoved(previous.difference(state.referencedPaths)));
   }
 
   void setPage(String page, String path) {
-    ref.read(appPreferencesProvider).setWallpaperForPage(page, path);
+    final previous = state.referencedPaths;
     final prefs = ref.read(appPreferencesProvider);
+    prefs.setWallpaperForPage(page, path);
+    final nextValid = {...state.validPaths};
+    if (path.isNotEmpty) nextValid.add(path);
     state = WallpaperState(
       globalPath: prefs.wallpaperGlobal,
-      pagePaths: prefs.wallpaperPages,
+      pagePaths: Map.unmodifiable(prefs.wallpaperPages),
+      validPaths: Set.unmodifiable(nextValid),
     );
+    unawaited(_cleanupRemoved(previous.difference(state.referencedPaths)));
   }
 
   void clearAll() {
+    final previous = state.referencedPaths;
     ref.read(appPreferencesProvider).clearWallpaper();
     state = const WallpaperState();
+    unawaited(_cleanupRemoved(previous, cleanOrphans: true));
+  }
+
+  Future<void> _cleanupRemoved(
+    Set<String> removed, {
+    bool cleanOrphans = false,
+  }) async {
+    for (final path in removed) {
+      try {
+        PaintingBinding.instance.imageCache.evict(FileImage(File(path)));
+      } catch (_) {}
+    }
+    try {
+      final support = await getApplicationSupportDirectory();
+      final wallDir = p.normalize(p.join(support.path, 'wallpapers'));
+      for (final path in removed) {
+        final norm = p.normalize(path);
+        if (p.isWithin(wallDir, norm)) {
+          final f = File(norm);
+          if (await f.exists()) await f.delete();
+        }
+      }
+      if (cleanOrphans) {
+        final dir = Directory(wallDir);
+        if (await dir.exists()) {
+          final active = state.referencedPaths.map(p.normalize).toSet();
+          await for (final entity in dir.list()) {
+            if (entity is File && !active.contains(p.normalize(entity.path))) {
+              await entity.delete();
+            }
+          }
+        }
+      }
+    } catch (_) {
+      // Best-effort cleanup; ignore missing directory or test environment paths.
+    }
   }
 }
 
@@ -287,13 +404,9 @@ final gamificationSinkProvider =
 
 class GamificationNotifier extends Notifier<GamificationState> {
   AchievementAudio? _audio;
-  Timer? _pushTimer;
-  bool _pushing = false;
-  bool _pendingPush = false;
 
   @override
   GamificationState build() {
-    ref.onDispose(() => _pushTimer?.cancel());
     final prefs = ref.read(appPreferencesProvider);
     return GamificationState(
       points: prefs.gamificationPoints,
@@ -303,83 +416,53 @@ class GamificationNotifier extends Notifier<GamificationState> {
     );
   }
 
-  void _schedulePush() {
-    _pushTimer?.cancel();
-    _pushTimer = Timer(const Duration(milliseconds: 500), () {
-      unawaited(pushToServer());
-    });
-  }
-
-  Future<void> pullFromServer() async {
-    final prefs = ref.read(appPreferencesProvider);
-    final token = await prefs.readToken();
-    if (token == null || token.isEmpty) return;
-    try {
-      final remote = await ref.read(apiClientProvider).getSettings();
-      final raw = (remote['settings'] as Map?)?['gamification'];
-      if (raw is! Map) {
-        await pushToServer(remote: remote);
-        return;
-      }
-      final server = GamificationState(
-        points: (raw['points'] as num?)?.toInt() ?? 0,
-        counters: {
-          for (final e in (raw['counters'] as Map? ?? const {}).entries)
-            if (e.value is num) e.key.toString(): (e.value as num).toInt(),
-        },
-        unlocked: {
-          for (final e in (raw['unlocked'] as List? ?? const []))
-            e.toString(),
-        },
-        updatedAt: (raw['updated_at'] as num?)?.toInt() ?? 0,
-      );
-      if (server.updatedAt > state.updatedAt) {
-        prefs.gamificationPoints = server.points;
-        prefs.gamificationCounters = server.counters;
-        prefs.gamificationUnlocked = server.unlocked;
-        prefs.gamificationUpdatedAt = server.updatedAt;
-        state = server;
-      } else if (state.updatedAt > server.updatedAt) {
-        await pushToServer(remote: remote);
-      }
-    } catch (_) {
-      // Offline use remains authoritative locally; push retries on next change.
-    }
-  }
-
-  Future<void> pushToServer({Map<String, dynamic>? remote}) async {
-    if (_pushing) {
-      _pendingPush = true;
-      return;
-    }
-    final prefs = ref.read(appPreferencesProvider);
-    final token = await prefs.readToken();
-    if (token == null || token.isEmpty) return;
-    _pushing = true;
-    try {
-      remote ??= await ref.read(apiClientProvider).getSettings();
-      final existing = (remote['settings'] as Map?) ?? const {};
-      final settings = Map<String, dynamic>.from(existing);
-      settings['gamification'] = {
-        'points': state.points,
-        'counters': state.counters,
-        'unlocked': state.unlocked.toList(),
-        'updated_at': state.updatedAt,
+  Map<String, dynamic> _serializeLocal(GamificationState value) => {
+        'points': value.points,
+        'counters': value.counters,
+        'unlocked': value.unlocked.toList(),
+        'updated_at': value.updatedAt,
       };
-      await ref.read(apiClientProvider).putSettings(
-            remote['timezone']?.toString() ?? prefs.timezone,
-            settings,
-          );
-    } catch (_) {
-      // The next local event or pull will retry.
-    } finally {
-      _pushing = false;
-      if (_pendingPush) {
-        _pendingPush = false;
-        unawaited(pushToServer());
-      }
+
+  Map<String, dynamic>? reconcileRemote(Map<String, dynamic> remoteSettings) {
+    final prefs = ref.read(appPreferencesProvider);
+    final raw = remoteSettings['gamification'];
+    if (raw is! Map) {
+      return {'gamification': _serializeLocal(state)};
     }
+    final server = GamificationState(
+      points: (raw['points'] as num?)?.toInt() ?? 0,
+      counters: {
+        for (final e in (raw['counters'] as Map? ?? const {}).entries)
+          if (e.value is num) e.key.toString(): (e.value as num).toInt(),
+      },
+      unlocked: {
+        for (final e in (raw['unlocked'] as List? ?? const [])) e.toString(),
+      },
+      updatedAt: (raw['updated_at'] as num?)?.toInt() ?? 0,
+    );
+    if (server.updatedAt > state.updatedAt) {
+      prefs.gamificationPoints = server.points;
+      prefs.gamificationCounters = server.counters;
+      prefs.gamificationUnlocked = server.unlocked;
+      prefs.gamificationUpdatedAt = server.updatedAt;
+      state = server;
+      return null;
+    }
+    if (state.updatedAt > server.updatedAt) {
+      return {'gamification': _serializeLocal(state)};
+    }
+    return null;
   }
+
+  Future<void> pullFromServer() =>
+      ref.read(accountSettingsCoordinatorProvider).pullAll();
+
+  Future<void> pushToServer({Map<String, dynamic>? remote}) =>
+      ref.read(accountSettingsCoordinatorProvider).pushPatch(
+            'gamification',
+            () => _serializeLocal(state),
+            remote: remote,
+          );
 
   Future<AchievementDef?> record(
     GamificationEventType type, {
@@ -420,7 +503,11 @@ class GamificationNotifier extends Notifier<GamificationState> {
       unlocked: unlocked,
       updatedAt: updatedAt,
     );
-    _schedulePush();
+    ref.read(accountSettingsCoordinatorProvider).schedulePatch(
+          'gamification',
+          () => _serializeLocal(state),
+          delay: const Duration(milliseconds: 500),
+        );
     if (newlyUnlocked != null && prefs.gamificationSoundEnabled) {
       unawaited((_audio ??= AchievementAudio()).play());
     }
@@ -435,33 +522,37 @@ final gamificationProvider =
 );
 
 class TaskOrderNotifier extends Notifier<List<String>> {
-  Timer? _pushTimer;
-  bool _pushing = false;
-  bool _pendingPush = false;
-
   @override
   List<String> build() {
-    ref.onDispose(() => _pushTimer?.cancel());
     return ref.read(appPreferencesProvider).taskManualOrder;
   }
 
-  void _save(List<String> next) {
+  Map<String, dynamic> _serializeLocal() {
+    final prefs = ref.read(appPreferencesProvider);
+    return {
+      'task_order': state,
+      'updated_at': prefs.taskManualOrderUpdatedAt,
+    };
+  }
+
+  void _save(List<String> next, {bool schedulePush = true}) {
     final prefs = ref.read(appPreferencesProvider);
     prefs.taskManualOrder = next;
     prefs.taskManualOrderUpdatedAt = DateTime.now().millisecondsSinceEpoch;
     state = List.unmodifiable(next);
-    if (prefs.taskManualOrderSync) {
-      _pushTimer?.cancel();
-      _pushTimer = Timer(const Duration(milliseconds: 600), () {
-        unawaited(pushToServer());
-      });
+    if (schedulePush && prefs.taskManualOrderSync) {
+      ref.read(accountSettingsCoordinatorProvider).schedulePatch(
+            'personalization',
+            _serializeLocal,
+            delay: const Duration(milliseconds: 600),
+          );
     }
   }
 
   Future<void> ensureLoaded() async {
     if (state.isNotEmpty) return;
     final ids = await ref.read(taskRepositoryProvider).allOpenTaskIds();
-    if (ids.isEmpty) return;
+    if (ids.isEmpty || !ref.mounted) return;
     final prefs = ref.read(appPreferencesProvider);
     prefs.taskManualOrder = ids;
     state = List.unmodifiable(ids);
@@ -473,11 +564,19 @@ class TaskOrderNotifier extends Notifier<List<String>> {
     _save([...state, ...missing]);
   }
 
-  void move(String activeId, String targetId, {required bool after}) {
+  void move(
+    String activeId,
+    String targetId, {
+    required bool after,
+    Iterable<String> visibleIds = const [],
+  }) {
     if (activeId == targetId) return;
     final next = [...state];
+    for (final id in visibleIds) {
+      if (id.isNotEmpty && !next.contains(id)) next.add(id);
+    }
     next.remove(activeId);
-    var target = next.indexOf(targetId);
+    final target = next.indexOf(targetId);
     if (target < 0) {
       next.add(activeId);
     } else {
@@ -486,66 +585,42 @@ class TaskOrderNotifier extends Notifier<List<String>> {
     _save(next);
   }
 
-  Future<void> pullFromServer() async {
+  Map<String, dynamic>? reconcileRemote(Map<String, dynamic> remoteSettings) {
     final prefs = ref.read(appPreferencesProvider);
-    if (!prefs.taskManualOrderSync) return;
-    final token = await prefs.readToken();
-    if (token == null || token.isEmpty) return;
-    try {
-      final remote = await ref.read(apiClientProvider).getSettings();
-      final raw = (remote['settings'] as Map?)?['personalization'];
-      if (raw is! Map) {
-        if (state.isNotEmpty) await pushToServer(remote: remote);
-        return;
-      }
-      final serverOrder = [
-        for (final e in (raw['task_order'] as List? ?? const [])) e.toString(),
-      ];
-      final serverUpdatedAt = (raw['updated_at'] as num?)?.toInt() ?? 0;
-      final localUpdatedAt = prefs.taskManualOrderUpdatedAt;
-      if (serverUpdatedAt > localUpdatedAt) {
-        prefs.taskManualOrder = serverOrder;
-        prefs.taskManualOrderUpdatedAt = serverUpdatedAt;
-        state = List.unmodifiable(serverOrder);
-      } else if (localUpdatedAt > serverUpdatedAt && state.isNotEmpty) {
-        await pushToServer(remote: remote);
-      }
-    } catch (_) {
-      // Local order stays usable; next change or pull retries.
+    if (!prefs.taskManualOrderSync) return null;
+    final raw = remoteSettings['personalization'];
+    if (raw is! Map) {
+      return state.isNotEmpty ? {'personalization': _serializeLocal()} : null;
     }
+    final serverOrder = [
+      for (final e in (raw['task_order'] as List? ?? const [])) e.toString(),
+    ];
+    final serverUpdatedAt = (raw['updated_at'] as num?)?.toInt() ?? 0;
+    final localUpdatedAt = prefs.taskManualOrderUpdatedAt;
+    if (serverUpdatedAt > localUpdatedAt) {
+      prefs.taskManualOrder = serverOrder;
+      prefs.taskManualOrderUpdatedAt = serverUpdatedAt;
+      state = List.unmodifiable(serverOrder);
+      return null;
+    }
+    if (localUpdatedAt > serverUpdatedAt && state.isNotEmpty) {
+      return {'personalization': _serializeLocal()};
+    }
+    return null;
   }
 
-  Future<void> pushToServer({Map<String, dynamic>? remote}) async {
-    final prefs = ref.read(appPreferencesProvider);
-    if (!prefs.taskManualOrderSync) return;
-    if (_pushing) {
-      _pendingPush = true;
-      return;
+  Future<void> pullFromServer() =>
+      ref.read(accountSettingsCoordinatorProvider).pullAll();
+
+  Future<void> pushToServer({Map<String, dynamic>? remote}) {
+    if (!ref.read(appPreferencesProvider).taskManualOrderSync) {
+      return Future.value();
     }
-    final token = await prefs.readToken();
-    if (token == null || token.isEmpty) return;
-    _pushing = true;
-    try {
-      remote ??= await ref.read(apiClientProvider).getSettings();
-      final existing = (remote['settings'] as Map?) ?? const {};
-      final settings = Map<String, dynamic>.from(existing);
-      settings['personalization'] = {
-        'task_order': state,
-        'updated_at': prefs.taskManualOrderUpdatedAt,
-      };
-      await ref.read(apiClientProvider).putSettings(
-            remote['timezone']?.toString() ?? prefs.timezone,
-            settings,
-          );
-    } catch (_) {
-      // The next move or pull retries.
-    } finally {
-      _pushing = false;
-      if (_pendingPush) {
-        _pendingPush = false;
-        unawaited(pushToServer());
-      }
-    }
+    return ref.read(accountSettingsCoordinatorProvider).pushPatch(
+          'personalization',
+          _serializeLocal,
+          remote: remote,
+        );
   }
 
   Future<void> setSyncEnabled(bool enabled) async {
@@ -565,82 +640,54 @@ final taskOrderProvider =
 );
 
 class WorkflowStepsNotifier extends Notifier<List<WorkflowStepConfig>> {
-  Timer? _pushTimer;
-  bool _pushing = false;
-  bool _pendingPush = false;
-
   @override
   List<WorkflowStepConfig> build() {
-    ref.onDispose(() => _pushTimer?.cancel());
     return ref.read(appPreferencesProvider).workflowSteps;
   }
+
+  List<Map<String, dynamic>> _serializeLocal() =>
+      [for (final step in state) step.toJson()];
 
   void _save(List<WorkflowStepConfig> steps) {
     if (steps.isEmpty) return;
     ref.read(appPreferencesProvider).workflowSteps = steps;
     state = List.unmodifiable(steps);
-    _pushTimer?.cancel();
-    _pushTimer = Timer(const Duration(milliseconds: 300), () {
-      unawaited(pushToServer());
-    });
+    ref.read(accountSettingsCoordinatorProvider).schedulePatch(
+          'workflow_steps',
+          _serializeLocal,
+          delay: const Duration(milliseconds: 300),
+        );
   }
 
-  Future<void> pullFromServer() async {
+  Map<String, dynamic>? reconcileRemote(Map<String, dynamic> remoteSettings) {
     final prefs = ref.read(appPreferencesProvider);
-    final token = await prefs.readToken();
-    if (token == null || token.isEmpty) return;
-    try {
-      final remote = await ref.read(apiClientProvider).getSettings();
-      final raw = (remote['settings'] as Map?)?['workflow_steps'];
-      final steps = <WorkflowStepConfig>[];
-      if (raw is List) {
-        for (final item in raw) {
-          if (item is Map) {
-            final step = WorkflowStepConfig.fromJson(item.cast<String, dynamic>());
-            if (step.id.isNotEmpty && step.title.trim().isNotEmpty) steps.add(step);
-          }
+    final raw = remoteSettings['workflow_steps'];
+    final steps = <WorkflowStepConfig>[];
+    if (raw is List) {
+      for (final item in raw) {
+        if (item is Map) {
+          final step = WorkflowStepConfig.fromJson(item.cast<String, dynamic>());
+          if (step.id.isNotEmpty && step.title.trim().isNotEmpty) steps.add(step);
         }
       }
-      if (steps.isNotEmpty) {
-        prefs.workflowSteps = steps;
-        state = List.unmodifiable(steps);
-      } else {
-        await pushToServer(remote: remote);
-      }
-    } catch (_) {
-      // Offline use must never be blocked by workflow settings sync.
     }
+    if (steps.isNotEmpty) {
+      prefs.workflowSteps = steps;
+      state = List.unmodifiable(steps);
+      return null;
+    }
+    return {'workflow_steps': _serializeLocal()};
   }
 
-  Future<void> pushToServer({Map<String, dynamic>? remote}) async {
-    if (_pushing) {
-      _pendingPush = true;
-      return;
-    }
-    final prefs = ref.read(appPreferencesProvider);
-    final token = await prefs.readToken();
-    if (token == null || token.isEmpty) return;
-    _pushing = true;
-    try {
-      remote ??= await ref.read(apiClientProvider).getSettings();
-      final existing = (remote['settings'] as Map?) ?? const {};
-      final settings = Map<String, dynamic>.from(existing);
-      settings['workflow_steps'] = [for (final step in state) step.toJson()];
-      await ref.read(apiClientProvider).putSettings(
-            remote['timezone']?.toString() ?? prefs.timezone,
-            settings,
+  Future<void> pullFromServer() =>
+      ref.read(accountSettingsCoordinatorProvider).pullAll();
+
+  Future<void> pushToServer({Map<String, dynamic>? remote}) =>
+      ref.read(accountSettingsCoordinatorProvider).pushPatch(
+            'workflow_steps',
+            _serializeLocal,
+            remote: remote,
           );
-    } catch (_) {
-      // The local workflow remains usable and will be pushed again on the
-      // next change or startup pull.
-    } finally {
-      _pushing = false;
-      if (_pendingPush) {
-        _pendingPush = false;
-        unawaited(pushToServer());
-      }
-    }
-  }
 
   void reorder(int oldIndex, int newIndex) {
     final next = [...state];
@@ -698,6 +745,43 @@ final timezoneProvider =
 
 final clockProvider = Provider<AccountClock>((ref) => AccountClock(ref.watch(timezoneProvider)));
 
+/// Tracks today's business date and automatically rolls over at midnight in the
+/// account's configured timezone (plus explicit refresh on app resume).
+class CurrentDayNotifier extends Notifier<String> {
+  Timer? _midnightTimer;
+
+  @override
+  String build() {
+    final clock = ref.watch(clockProvider);
+    ref.onDispose(() {
+      _midnightTimer?.cancel();
+      _midnightTimer = null;
+    });
+    _scheduleMidnight(clock);
+    return clock.today();
+  }
+
+  void _scheduleMidnight(AccountClock clock) {
+    _midnightTimer?.cancel();
+    _midnightTimer = Timer(clock.timeUntilNextDay(), refreshIfChanged);
+  }
+
+  void refreshIfChanged() {
+    if (!ref.mounted) return;
+    final clock = ref.read(clockProvider);
+    final next = clock.today();
+    if (next != state) {
+      state = next;
+    }
+    _scheduleMidnight(clock);
+  }
+}
+
+final currentDayProvider = NotifierProvider<CurrentDayNotifier, String>(
+  CurrentDayNotifier.new,
+  name: 'currentDay',
+);
+
 Stream<SyncSnapshot> _syncStream(SyncService sync) async* {
   yield sync.snapshot;
   yield* sync.snapshots;
@@ -712,10 +796,7 @@ final conflictsProvider = StreamProvider((ref) {
   return ref.watch(syncServiceProvider).watchConflicts();
 });
 
-final todayProvider = Provider<String>((ref) {
-  final clock = ref.watch(clockProvider);
-  return clock.today();
-});
+final todayProvider = Provider<String>((ref) => ref.watch(currentDayProvider));
 
 final focusTasksProvider = StreamProvider.autoDispose.family<List<Task>, String>((ref, date) {
   return ref.watch(taskRepositoryProvider).watchFocusTasks(date);
@@ -739,15 +820,45 @@ final issuesProvider = StreamProvider.autoDispose.family<List<Issue>, int?>((ref
       );
 });
 
+final issueByIdProvider = StreamProvider.autoDispose.family<Issue?, String>((ref, id) {
+  return ref.watch(taskRepositoryProvider).watchIssue(id);
+});
+
 /// Issues that still need attention, excluding resolved and archived items.
 final openIssueCountProvider = StreamProvider<int>((ref) {
-  return ref.watch(taskRepositoryProvider).watchIssues().map(
-        (issues) => issues
-            .where((i) =>
-                i.status == IssueStatus.thinking.value ||
-                i.status == IssueStatus.queued.value)
-            .length,
+  return ref.watch(taskRepositoryProvider).watchOpenIssueCount();
+});
+
+typedef TasksQuery = ({
+  String search,
+  String? status,
+  String? listId,
+  int limit,
+  bool includeDone,
+  bool trash,
+});
+
+final tasksQueryProvider =
+    StreamProvider.autoDispose.family<List<Task>, TasksQuery>((ref, q) {
+  return ref.watch(taskRepositoryProvider).watchAllTasks(
+        search: q.search,
+        status: q.status,
+        listId: q.listId,
+        limit: q.limit,
+        includeDone: q.includeDone,
+        trash: q.trash,
       );
+});
+
+final tasksInRangeProvider = StreamProvider.autoDispose
+    .family<List<Task>, ({String startDate, String endDate})>((ref, range) {
+  return ref
+      .watch(taskRepositoryProvider)
+      .watchTasksInRange(range.startDate, range.endDate);
+});
+
+final taskByIdProvider = StreamProvider.autoDispose.family<Task?, String>((ref, id) {
+  return ref.watch(taskRepositoryProvider).watchTask(id);
 });
 
 final listsProvider = StreamProvider.autoDispose((ref) {
@@ -785,4 +896,3 @@ final completionHeatmapProvider = FutureProvider.autoDispose
 final todayCompletedProvider = StreamProvider.autoDispose((ref) {
   return ref.watch(taskRepositoryProvider).watchTodayCompletedCount();
 });
-
